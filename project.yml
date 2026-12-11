@@ -1,0 +1,43 @@
+# Alternative to the bundled .xcodeproj:  brew install xcodegen && xcodegen
+name: VekturInterstellar
+options:
+  bundleIdPrefix: com.dreammusictemple
+  deploymentTarget: { iOS: "17.0" }
+  xcodeVersion: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CLANG_CXX_LANGUAGE_STANDARD: c++20
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  VekturInterstellar:
+    type: application
+    platform: iOS
+    sources: [HostApp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dreammusictemple.vekturinterstellar
+        INFOPLIST_FILE: HostApp/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: VekturInterstellarAU
+        embed: true
+  VekturInterstellarAU:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Core
+      - path: Extension
+        excludes: ["Info.plist"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dreammusictemple.vekturinterstellar.auv3
+        INFOPLIST_FILE: Extension/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_OBJC_BRIDGING_HEADER: Extension/VekturInterstellarAU-Bridging-Header.h
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Core", "$(SRCROOT)/Extension/Bridge"]
+        OTHER_CPLUSPLUSFLAGS: ["$(inherited)", "-ffp-contract=off"]

@@ -1,0 +1,164 @@
+# Vektur Interstellar → TestFlight
+#
+# Runs on GitHub's Xcode 27 image (iOS 27 SDK, as TestFlight needs), runs the
+# DSP tests, then archives, signs and uploads the container app + its AUv3
+# effect to App Store Connect. No Mac needed.
+#
+# Start it: Actions → "TestFlight" → Run workflow, or push a tag such as v1.0.0.
+#
+# Identifiers (unique to Vektur Interstellar; permanent after the first upload):
+#   app     com.dreammusictemple.vekturinterstellar
+#   AUv3    com.dreammusictemple.vekturinterstellar.auv3   (type aufx, subtype vIst, manufacturer Dmtp)
+#
+# Repository secrets (Settings → Secrets and variables → Actions). The same
+# Admin App Store Connect API key as your other apps can be reused: paste the
+# same values under any one of these name sets (first one found wins):
+#   VEKTUR_INTERSTELLAR_ASC_KEY_ID      or ASC_KEY_ID      or APP_STORE_CONNECT_KEY_ID       Key ID (10 characters)
+#   VEKTUR_INTERSTELLAR_ASC_ISSUER_ID   or ASC_ISSUER_ID   or APP_STORE_CONNECT_ISSUER_ID    Issuer ID (UUID above the keys list)
+#   VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY or ASC_PRIVATE_KEY or APP_STORE_CONNECT_PRIVATE_KEY  whole AuthKey_<KeyID>.p8 text, BEGIN/END lines included
+#   VEKTUR_INTERSTELLAR_APPLE_TEAM_ID   or APPLE_TEAM_ID                                     10-character Team ID (Membership details)
+# The key needs the Admin role so Xcode can register the App IDs and create the
+# distribution certificate and profiles itself ("cloud-managed signing").
+#
+# Before the first upload, create the app in App Store Connect (Apps → + → New
+# App, platform iOS, bundle ID com.dreammusictemple.vekturinterstellar). If the
+# bundle ID is not in the list yet, run this workflow once: the archive step
+# registers it, then the upload stops with "no suitable application record" —
+# create the app and run it again.
+name: TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: Skip the DSP tests (upload even if a test fails)
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: DSP tests
+    if: ${{ !inputs.skip_tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web parity and stress tests
+        run: |
+          set -o pipefail
+          Tests/run_tests.sh 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          if grep -q '^DIFF' "$RUNNER_TEMP/tests.log"; then echo "::error::Native DSP no longer matches the web engine (see DIFF lines above)"; exit 1; fi
+
+  upload:
+    name: Archive and upload (iPhone + iPad)
+    needs: test
+    if: ${{ always() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_KEY_ID || secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_ISSUER_ID || secrets.ASC_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY || secrets.ASC_PRIVATE_KEY || secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.VEKTUR_INTERSTELLAR_APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
+      # Build numbers must rise with every upload; the run number does that.
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=""
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${!v}" ] || missing="$missing $v"; done
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing — see the top of .github/workflows/testflight.yml"; exit 1; fi
+
+      - name: Require the iOS 27 SDK
+        run: tools/ci/check_sdk.sh
+
+      - name: Metal toolchain
+        run: |
+          if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then xcodebuild -downloadComponent MetalToolchain; fi
+          xcrun -sdk iphoneos metal --version
+
+      - name: API key
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          ASC_KEY_ID="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          echo "ASC_KEY_ID=$ASC_KEY_ID" >> "$GITHUB_ENV"
+          echo "ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')" >> "$GITHUB_ENV"
+          echo "APPLE_TEAM_ID=$(printf '%s' "$APPLE_TEAM_ID" | tr -d '[:space:]')" >> "$GITHUB_ENV"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
+
+      - name: Archive (Release)
+        run: |
+          set -o pipefail
+          if xcodebuild archive \
+            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VekturInterstellar.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            > "$RUNNER_TEMP/archive.log" 2>&1; then
+            grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" "$RUNNER_TEMP/archive.log" || true
+          else
+            archive_status=$?
+            grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" "$RUNNER_TEMP/archive.log" || true
+            echo "::error::xcodebuild archive failed with exit code $archive_status. Full archive.log will be saved as an artifact."
+            exit "$archive_status"
+          fi
+          test -f "$RUNNER_TEMP/VekturInterstellar.xcarchive/Info.plist" || { echo "::error::Archive command reported success, but the archive Info.plist is missing."; exit 1; }
+
+      - name: Errors 1–10
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/archive.log" 0 10
+      - name: Errors 11–20
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/archive.log" 10 20
+      - name: Errors 21–30
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/archive.log" 20 30
+
+      - name: Export and upload to App Store Connect
+        run: |
+          set -o pipefail
+          sed "s/TEAM_ID_PLACEHOLDER/${APPLE_TEAM_ID}/" tools/ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          if ! xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/VekturInterstellar.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log"; then
+            if grep -qi "application record" "$RUNNER_TEMP/export.log"; then
+              echo "::error::App Store Connect has no app for com.dreammusictemple.vekturinterstellar yet. Create it (Apps → + → New App, iOS, that bundle ID) and run this workflow again."
+            fi
+            exit 1
+          fi
+          v=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/VekturInterstellar.xcarchive/Info.plist")
+          echo "### Uploaded Vektur Interstellar $v (build $BUILD_NUMBER) to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+          echo "It appears in TestFlight after Apple finishes processing (usually 5–30 minutes)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep logs and symbols
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+            ${{ runner.temp }}/VekturInterstellar.xcarchive/dSYMs
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

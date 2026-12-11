@@ -1,0 +1,1001 @@
+<title>Vektur Interstellar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Barlow+Semi+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Barlow:wght@400;500&display=swap">
+<style>
+/* Layout: one-screen hardware unit - header rail, space display, tabbed control deck, master strip. Single dark look by design. */
+:root {
+  color-scheme: dark;
+  --chassis: #0c0d11;
+  --panel-hi: #23262e;
+  --panel-lo: #15171c;
+  --well: #050608;
+  --engrave: #9ea6b6;
+  --engrave-dim: #636a78;
+  --cyan: #5cf2ff;
+  --magenta: #ff5cd9;
+  --amber: #ffb547;
+  --green: #6bffb0;
+  --violet: #a985ff;
+  --lcd-bg: #071012;
+  --lcd: #8cffdb;
+  --led-off: rgba(255,255,255,.08);
+  --light: #ff9e4d;
+  --acc: var(--light);
+  --f-mark: "Michroma", "Eurostile", "Arial Black", sans-serif;
+  --f-label: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "Barlow", system-ui, sans-serif;
+  --f-lcd: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+html, body { height: 100%; }
+body { background: var(--chassis); color: var(--engrave); font-family: var(--f-body); overflow: hidden; -webkit-user-select: none; user-select: none; touch-action: none; }
+button { font: inherit; color: inherit; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.unit { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo) 70%); position: relative; }
+.backdrop { position: absolute; inset: 0; pointer-events: none; background: url(/*__BACKDROP__*/) center / cover no-repeat; mix-blend-mode: soft-light; opacity: .5; }
+.backdrop.scr { mix-blend-mode: screen; opacity: .05; }
+.lighting { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; transition: opacity .6s;
+  background: radial-gradient(120% 75% at 50% -8%, color-mix(in srgb, var(--light) 34%, transparent), color-mix(in srgb, var(--light) 10%, transparent) 45%, transparent 75%),
+              linear-gradient(to bottom, transparent 45%, rgba(0,0,0,.35)); }
+header, .body { position: relative; z-index: 1; }
+.unit::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px); }
+.screw { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #8a8f99, #2b2e35); box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); z-index: 1; }
+.screw::after { content: ""; position: absolute; left: 1px; right: 1px; top: 3.5px; height: 1px; background: rgba(0,0,0,.6); transform: rotate(35deg); }
+
+/* header */
+header { display: flex; align-items: center; gap: 8px; min-height: 36px; flex-wrap: wrap; row-gap: 6px; }
+.pgroup { display: flex; gap: 8px; align-items: center; min-width: 0; flex: 0 1 360px; }
+.deck { container-type: inline-size; }
+@container (max-width: 520px) { .tab { font-size: 9px; letter-spacing: .02em; } }
+.mark { display: flex; flex-direction: column; line-height: 1; margin-right: auto; min-width: 0; }
+.mark b { font-family: var(--f-mark); font-size: 8px; letter-spacing: .5em; color: var(--cyan); font-weight: 400; }
+.mark span { font-family: var(--f-mark); font-size: 15px; letter-spacing: .22em; color: var(--engrave); margin-top: 4px; white-space: nowrap; }
+.chrome { width: 32px; height: 32px; flex: none; border-radius: 7px; border: 1px solid rgba(255,255,255,.08); background: linear-gradient(#383b44, #1b1d22); color: var(--engrave); cursor: pointer; display: grid; place-items: center; font-size: 15px; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.chrome:active { transform: translateY(1px); filter: brightness(1.2); }
+.chrome.power.on { color: var(--green); box-shadow: 0 0 10px rgba(107,255,176,.4), 0 2px 4px rgba(0,0,0,.5); }
+.lcd { background: var(--lcd-bg); border: 1px solid #000; border-radius: 4px; color: var(--lcd); font-family: var(--f-lcd); text-shadow: 0 0 6px rgba(140,255,219,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 1px 3px rgba(0,0,0,.8); }
+.preset { height: 32px; padding: 0 10px; font-size: 13px; letter-spacing: .04em; display: flex; align-items: center; cursor: pointer; min-width: 0; flex: 1 1 auto; }
+select.src { height: 32px; border-radius: 7px; border: 1px solid rgba(255,255,255,.08); background: #1b1d22; color: var(--engrave); font-family: var(--f-label); font-weight: 600; font-size: 12px; letter-spacing: .08em; padding: 0 6px; }
+
+/* main body */
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.wide .body { flex-direction: row; }
+.display { position: relative; border-radius: 10px; background: var(--well); box-shadow: inset 0 2px 6px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05); padding: 3px; flex: 0 0 34%; min-height: 120px; cursor: zoom-in; }
+.wide .display { flex: 0 0 43%; }
+.expanded .display { flex: 1 1 auto; cursor: zoom-out; }
+.expanded .deck { display: none; }
+.display canvas { width: 100%; height: 100%; display: block; border-radius: 8px; }
+.hud { position: absolute; inset: 10px 12px; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; font-family: var(--f-lcd); font-size: 11px; color: rgba(140,255,219,.85); text-shadow: 0 0 6px rgba(140,255,219,.6); }
+.hud .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.segs { display: flex; gap: 3px; }
+.segs i { width: 7px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); }
+.segs i.on { background: var(--green); box-shadow: 0 0 5px var(--green); }
+.chroma { display: flex; align-items: flex-end; gap: 2px; height: 22px; width: 100px; }
+.chroma i { flex: 1; background: rgba(92,242,255,.55); min-height: 1px; }
+.chroma i.root { background: var(--amber); }
+.bpm { color: var(--engrave); font-size: 10px; }
+.start { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; padding: 12px 20px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--light) 60%, transparent); background: rgba(5,8,12,.72); color: var(--light); font-family: var(--f-label); font-weight: 700; letter-spacing: .14em; font-size: 14px; cursor: pointer; pointer-events: auto; box-shadow: 0 0 24px rgba(92,242,255,.25); }
+.animoff { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--f-lcd); font-size: 12px; letter-spacing: .2em; color: var(--engrave-dim); pointer-events: none; }
+.saverow { display: flex; gap: 8px; }
+.saverow input { flex: 1; min-width: 0; height: 34px; border-radius: 6px; border: 1px solid #000; background: var(--lcd-bg); color: var(--lcd); font-family: var(--f-lcd); font-size: 15px; padding: 0 10px; }
+.btn { height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid rgba(255,255,255,.1); background: #1b1d22; color: var(--cyan); font-family: var(--f-label); font-weight: 700; letter-spacing: .08em; font-size: 12px; cursor: pointer; }
+.btn:disabled { color: var(--engrave-dim); cursor: default; }
+.bankrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.start:hover { background: rgba(10,20,26,.85); }
+
+.deck { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; height: 32px; flex: none; }
+.tab { border-radius: 6px; border: 1px solid rgba(255,255,255,.06); background: linear-gradient(#2a2c33, #16181c); cursor: pointer; font-family: var(--f-label); font-weight: 700; font-size: 11px; letter-spacing: .1em; color: var(--engrave); position: relative; padding: 0 2px; overflow: hidden; }
+.tab::before { content: ""; position: absolute; left: 6px; right: 6px; top: 3px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.1); }
+.tab.on { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
+.tab.on::before { background: var(--acc); }
+.plate { border-radius: 10px; background: linear-gradient(180deg, rgba(14,15,19,.55), rgba(6,7,9,.72)); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); min-height: 0; position: relative; }
+.section { flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.grid { flex: 1; min-height: 0; display: grid; align-content: center; justify-items: center; }
+.lfobar { flex: 0 0 var(--lh, 96px); display: flex; gap: 10px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,.28); min-width: 0; }
+.lfobar .sep { width: 1px; background: rgba(255,255,255,.07); margin: 6px 0; }
+.lfo { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; --k: min(46px, calc(var(--lh, 96px) * .42)); }
+.lfo.off { opacity: .8; }
+.lfo canvas.orbit { height: calc(var(--lh, 96px) - 12px); aspect-ratio: 1; border-radius: 50%; cursor: pointer; flex: none; max-width: 40%; }
+.lfo .lbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lfo .ltop { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.lfo .lname { font-family: var(--f-label); font-weight: 700; font-size: 11px; letter-spacing: .14em; color: var(--engrave); white-space: nowrap; }
+.lfo.on .lname { color: var(--light); }
+.lfo select { height: 20px; max-width: 110px; border-radius: 4px; border: 1px solid rgba(255,255,255,.08); background: var(--lcd-bg); color: var(--lcd); font-family: var(--f-lcd); font-size: 11px; padding: 0 4px; }
+.lfo.on select { border-color: color-mix(in srgb, var(--light) 50%, transparent); }
+.lfo .lctl { display: flex; gap: 2px; align-items: flex-start; }
+.lfo .lctl .ctl { width: calc(var(--k) * 1.3); }
+.lfo .lbtns { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.lcdbtn { width: 52px; height: 19px; border-radius: 4px; border: 1px solid rgba(255,255,255,.08); background: var(--lcd-bg); color: var(--engrave); font-family: var(--f-lcd); font-size: 10px; cursor: pointer; padding: 0; }
+.lcdbtn.on { color: var(--light); border-color: color-mix(in srgb, var(--light) 60%, transparent); }
+.lcdbtn.shape { color: var(--lcd); }
+.master { flex: 0 0 clamp(84px, 27%, 128px); padding: 4px 6px; display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; justify-items: center; }
+
+/* controls */
+.ctl { display: flex; flex-direction: column; align-items: center; gap: calc(var(--k) * .06); width: calc(var(--k) * 1.35); }
+.ctl .name { font-family: var(--f-label); font-weight: 600; font-size: max(9px, calc(var(--k) * .15)); letter-spacing: .08em; color: var(--engrave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-align: center; }
+.ctl.active .name { color: var(--acc); }
+.knob { width: var(--k); height: var(--k); position: relative; cursor: ns-resize; touch-action: none; }
+.knob svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.knob .dot { fill: rgba(255,255,255,.13); }
+.knob .sat { fill: #fff; stroke: var(--light); stroke-width: 1.2; }
+.knob .skirt { position: absolute; inset: 15%; border-radius: 50%; background: conic-gradient(#4d5057, #1b1d21, #43464d, #17191d, #4d5057);
+  box-shadow: 0 calc(var(--k) * .06) calc(var(--k) * .09) rgba(0,0,0,.85), inset 0 1px 0 color-mix(in srgb, var(--light) 75%, transparent); }
+.knob .skirt::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(to bottom, color-mix(in srgb, var(--light) 40%, transparent), transparent 55%); mix-blend-mode: screen; }
+.knob .cap { position: absolute; inset: 11%; border-radius: 50%; background: radial-gradient(circle at 50% 18%, #3c3f46, #0e0f12 72%); z-index: 1; }
+.knob .cap::after { content: ""; position: absolute; left: 33%; right: 33%; top: 6%; height: 16%; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--light) 50%, transparent), transparent 70%); mix-blend-mode: screen; }
+.knob .ptr { position: absolute; left: 50%; top: 6%; width: max(2px, calc(var(--k) * .042)); height: 28%; margin-left: calc(max(2px, calc(var(--k) * .042)) / -2); background: #f2f4f7; border-radius: 2px; }
+.ctl .lcd.small { width: calc(var(--k) * 1.25); height: max(14px, calc(var(--k) * .25)); font-size: max(9px, calc(var(--k) * .15)); display: grid; place-items: center; }
+.pad { width: calc(var(--k) * .82); height: calc(var(--k) * .5); border-radius: calc(var(--k) * .12); border: 1px solid rgba(255,255,255,.07); background: linear-gradient(#3a3d45, #1b1d22); box-shadow: 0 3px 5px rgba(0,0,0,.6); cursor: pointer; }
+.pad:active { transform: translateY(1px) scale(.97); }
+.led { width: calc(var(--k) * .14); height: calc(var(--k) * .14); border-radius: 50%; background: #292b31; box-shadow: inset 0 0 0 1px rgba(0,0,0,.6); }
+.ctl.lit .led { background: radial-gradient(#fff, var(--light) 70%); }
+.pad { border-top-color: color-mix(in srgb, var(--light) 45%, transparent); }
+.ctl.lit .pad { border-color: color-mix(in srgb, var(--light) 70%, transparent); }
+.ctl.lit .name { color: var(--acc); }
+.dim { opacity: .4; }
+.fader { position: relative; width: 36px; height: var(--fh); cursor: ns-resize; touch-action: none; }
+.fader .slot { position: absolute; left: 50%; top: 0; bottom: 0; width: 5px; margin-left: -2.5px; border-radius: 3px; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
+.fader .fdot { position: absolute; left: calc(50% + 12px); border-radius: 50%; transform: translate(-50%, 50%); }
+.fader .fcap { position: absolute; left: 50%; width: 30px; height: 16px; transform: translate(-50%, 50%); border-radius: 3px; background: linear-gradient(#a0a4ab, #474a51 55%, #80848b); box-shadow: 0 3px 4px rgba(0,0,0,.7); }
+.fader .fcap::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(0,0,0,.7); }
+.bands { display: grid; grid-template-columns: 1.4fr repeat(6, minmax(0, 1fr)); align-items: center; justify-items: center; width: 100%; height: 100%; }
+
+/* overlay */
+.overlay { position: absolute; inset: 0; background: rgba(0,0,0,.62); display: grid; place-items: center; z-index: 5; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+.card { width: min(640px, 100%); max-height: min(calc(100% - 20px), 92dvh); display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: linear-gradient(#262930, #15171c); box-shadow: 0 20px 60px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.07); box-sizing: border-box; }
+.card h2 { margin: 0; font-family: var(--f-mark); font-weight: 400; font-size: 13px; letter-spacing: .3em; color: var(--engrave); flex: 1; }
+.card .top { display: flex; align-items: center; gap: 8px; }
+.ptabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ptabs button { height: 28px; border-radius: 6px; border: 1px solid transparent; background: rgba(255,255,255,.04); font-family: var(--f-label); font-weight: 700; font-size: 11px; letter-spacing: .1em; cursor: pointer; color: var(--engrave); }
+.ptabs button.on { color: var(--cyan); border-color: rgba(92,242,255,.5); background: rgba(255,255,255,.08); }
+.scroll { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; -webkit-user-select: text; user-select: text; touch-action: pan-y; }
+.info { padding: 12px; border-radius: 10px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.info h3 { margin: 0 0 6px; font-family: var(--f-label); font-weight: 700; font-size: 12px; letter-spacing: .16em; color: var(--c, var(--cyan)); text-transform: uppercase; }
+.info p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.84); max-width: 65ch; }
+.info p:last-child { margin-bottom: 0; }
+.status { font-family: var(--f-label); font-weight: 600; font-size: 11px; letter-spacing: .12em; color: var(--engrave-dim); text-transform: uppercase; margin-bottom: 4px; }
+.copyrow { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--cyan); flex-wrap: wrap; }
+.copyrow button { border: 1px solid rgba(255,255,255,.1); background: #1b1d22; border-radius: 6px; padding: 3px 8px; cursor: pointer; font-size: 12px; color: var(--engrave); }
+.copyrow a { color: var(--cyan); }
+.plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.plist button { text-align: left; height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,.06); background: rgba(255,255,255,.04); color: rgba(255,255,255,.88); cursor: pointer; font-family: var(--f-body); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plist button.on { color: var(--cyan); border-color: rgba(92,242,255,.6); }
+.cat { font-family: var(--f-label); font-weight: 700; letter-spacing: .18em; font-size: 11px; color: var(--cyan); }
+.setrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: rgba(255,255,255,.86); padding: 4px 0; }
+.setrow input[type=range] { flex: 0 1 200px; accent-color: var(--magenta); }
+.setrow input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--cyan); }
+.note { font-size: 12px; color: var(--engrave-dim); }
+.filebtn { display: none; }
+@media (max-width: 760px) { .mark span { font-size: 12px; letter-spacing: .14em; } }
+@media (max-width: 560px) {
+  .pgroup { order: 9; flex: 1 0 100%; }
+  .mark span { font-size: 12px; letter-spacing: .16em; }
+  .preset { font-size: 11px; }
+  .tab { font-size: 9.5px; letter-spacing: .04em; }
+  select.src { max-width: 84px; }
+}
+@media (prefers-reduced-motion: reduce) { .chrome:active, .pad:active { transform: none; } }
+</style>
+
+<div class="unit" id="unit">
+  <div class="backdrop"></div><div class="backdrop scr"></div><div class="lighting"></div>
+  <i class="screw" style="left:5px;top:5px"></i><i class="screw" style="right:5px;top:5px"></i>
+  <i class="screw" style="left:5px;bottom:5px"></i><i class="screw" style="right:5px;bottom:5px"></i>
+  <header>
+    <div class="mark"><b>VEKTUR</b><span>INTERSTELLAR</span></div>
+    <button class="chrome power" id="power" title="Start / stop audio" aria-label="Start or stop audio">&#x23FB;</button>
+    <select class="src" id="source" aria-label="Audio source">
+      <option value="demo">DEMO PAD</option>
+      <option value="file">YOUR FILE…</option>
+      <option value="off">OFF</option>
+    </select>
+    <input type="file" id="file" class="filebtn" accept="audio/*">
+    <div class="pgroup"><button class="chrome" id="prev" aria-label="Previous preset">&#x2039;</button>
+    <div class="lcd preset" id="presetName" role="button" tabindex="0" aria-label="Open presets">PAD · FIRST LIGHT</div>
+    <button class="chrome" id="next" aria-label="Next preset">&#x203A;</button></div>
+    <button class="chrome" id="save" aria-label="Save preset">&#x2B07;&#xFE0E;</button>
+    <button class="chrome" id="gear" aria-label="Settings and user guide" style="color:var(--cyan)">&#x2699;</button>
+  </header>
+  <div class="body">
+    <div class="display" id="display" title="Tap to expand">
+      <canvas id="gl"></canvas>
+      <div class="hud" id="hud">
+        <div class="row"><span id="keyText">KEY  LISTENING</span><span class="segs" id="segs"></span></div>
+        <div class="row"><span class="chroma" id="chroma"></span><span class="bpm" id="bpm">120 BPM</span></div>
+      </div>
+      <div class="animoff" id="animoff" hidden>ANIMATIONS OFF</div>
+      <button class="start" id="start">&#x25B6;&#xFE0E;&nbsp; PLAY THE DEMO</button>
+    </div>
+    <div class="deck">
+      <div class="tabs" id="tabs"></div>
+      <div class="plate section" id="section"></div>
+      <div class="plate master" id="master"></div>
+    </div>
+  </div>
+  <div class="overlay" id="overlay" hidden></div>
+</div>
+
+<script id="worklet" type="text/plain">
+/*__PROC__*/
+// --- demo additions: full tempo-division table + visual telemetry for the display
+InterstellarProcessor.prototype.syncSeconds = function (div, bpm) {
+  const t = {'1/32':0.125,'1/16':0.25,'1/8':0.5,'1/4t':2/3,'1/4':1,'1/4.':1.5,'1/2':2,'1/2.':3,'1/1':4,'1/1.':6,'2/1':8,'4/1':16};
+  return (60.0 / InterstellarProcessor.cl(bpm, 20, 400)) * (t[div] !== undefined ? t[div] : 4);
+};
+class InterstellarDemo extends InterstellarProcessor {
+  process(inputs, outputs) {
+    const r = super.process(inputs, outputs);
+    const o = outputs[0]; const L = o[0], R = o[1] || o[0];
+    let s = 0; for (let i = 0; i < L.length; i++) s += L[i] * L[i] + R[i] * R[i];
+    const inp = inputs[0] && inputs[0][0]; let si = 0; if (inp) for (let i = 0; i < inp.length; i++) si += inp[i] * inp[i];
+    this.accO = (this.accO || 0) + s; this.accI = (this.accI || 0) + si; this.accN = (this.accN || 0) + L.length;
+    if (((this.vk = (this.vk | 0) + 1) % 5) === 0) {
+      const parts = new Float32Array(36 * 6);
+      for (let i = 0; i < 36; i++) {
+        const q = this.pt[i], alive = q.alive && i < (this.active | 0) && this.frameValid;
+        parts[i*6] = alive ? 1 : 0; parts[i*6+1] = q.life > 0 ? q.age / q.life : 0; parts[i*6+2] = q.gain * (this.pl || 0);
+        parts[i*6+3] = 12 * Math.log2(q.ratio || 1); parts[i*6+4] = q.pan; parts[i*6+5] = q.band;
+      }
+      this.port.postMessage({ vis: 1, out: Math.sqrt(this.accO / (2 * this.accN)), inp: Math.sqrt(this.accI / this.accN), parts,
+        seg: this.segIdx, segs: Math.max(1, Math.min(16, this.P.segments)), has: this.hasKey,
+        root: this.P.key >= 0 ? this.P.key % 12 : this.detRoot, minor: this.P.scale > 0 ? (this.P.scale === 2 || this.P.scale === 6) : this.detMinor,
+        chroma: Array.from(this.chroma), ph: this.clockPhase(), bpm: this.P.bpm });
+      this.accO = this.accI = this.accN = 0;
+    }
+    return r;
+  }
+}
+registerProcessor('interstellar-demo', InterstellarDemo);
+</script>
+
+<script id="vs" type="x-shader">#version 300 es
+out vec2 uv;
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); uv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }
+</script>
+<script id="common" type="x-shader">#version 300 es
+precision highp float;
+in vec2 uv; out vec4 frag;
+uniform vec4 U[99];
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); float a = hash21(i), b = hash21(i + vec2(1, 0)), c = hash21(i + vec2(0, 1)), d = hash21(i + vec2(1, 1)); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(a, b, u.x), mix(c, d, u.x), u.y); }
+float fbm(vec2 p) { float v = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = m * p; a *= 0.5; } return v; }
+vec3 hueRotate(vec3 c, float a) { vec3 k = vec3(0.57735027); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
+vec2 rot2(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+</script>
+<script id="fs-scene" type="x-shader">
+void main() {
+  float t = U[0].z, aspect = U[0].w;
+  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+  float density = U[1].x, travel = U[1].y, evolve = U[1].z;
+  float outL = U[3].x, nebT = U[3].w, sunY = U[4].w, body = U[5].x, shimmer = U[5].w, zoom = U[7].w;
+  vec3 c1 = U[96].rgb, c2 = U[97].rgb, c3 = U[98].rgb; vec2 sun = vec2(0.0, sunY);
+  vec3 col = mix(vec3(0.004, 0.005, 0.016), c1 * 0.07, smoothstep(1.3, 0.0, length(p - sun)));
+  vec2 q = rot2(p - sun, nebT * 0.015) * (1.35 - 0.2 * zoom) + sun;
+  vec2 w = vec2(fbm(q * 1.3 + vec2(nebT * 0.03, 0.0)), fbm(q * 1.3 - vec2(0.0, nebT * 0.025) + 5.2));
+  float n = fbm(q * 2.0 + w * (1.5 + evolve * 1.5) + vec2(nebT * 0.01, 0.0));
+  float n2 = fbm(q * 3.4 - w * 1.2 + 9.1);
+  float cloud = smoothstep(0.32, 0.95, n) * (0.35 + body * 0.65);
+  vec3 neb = mix(c1, c2, smoothstep(0.3, 0.8, n2)); neb = mix(neb, c3, smoothstep(0.55, 1.0, n * n2 * 1.9));
+  col += neb * cloud * (0.55 + 0.9 * outL);
+  col *= 1.0 - smoothstep(0.55, 0.85, fbm(q * 4.0 + 13.0)) * 0.35;
+  for (int i = 0; i < 4; i++) {
+    float z = fract(float(i) * 0.25 + travel * 0.12);
+    float scale = mix(16.0, 0.7, z);
+    float fade = smoothstep(0.0, 0.25, z) * smoothstep(1.0, 0.82, z);
+    vec2 g = (p - sun) * scale + vec2(float(i) * 37.1, float(i) * 91.7);
+    vec2 id = floor(g); vec2 f = fract(g) - 0.5; float h = hash21(id);
+    if (h > 1.0 - (0.22 + density * 0.6)) {
+      vec2 off = (vec2(hash21(id + 3.1), hash21(id + 7.7)) - 0.5) * 0.7;
+      float ds = length(f - off) / scale;
+      float rc = 0.0012 + 0.0035 * z * z;
+      float tw = 0.65 + 0.35 * sin(t * (2.0 + h * 5.0) + h * 40.0);
+      float star = smoothstep(rc, rc * 0.15, ds) + 0.000012 / (ds * ds + 0.00002) * 0.12;
+      vec3 sc = mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.86, 0.7), hash21(id + 1.3));
+      col += sc * star * tw * fade * (0.45 + h) * (1.0 + shimmer * 0.6);
+    }
+  }
+  float rs = length(p - sun);
+  col += c3 * (0.006 + outL * 0.025 + shimmer * 0.006) / (rs * rs + 0.002) * 0.08;
+  int pc = int(U[7].x);
+  for (int i = 0; i < 8; i++) { if (i >= pc) break; vec4 P = U[8 + i];
+    float orbitR = length((P.xy - sun) * vec2(1.0, 1.0 / 0.32)); float e = length((p - sun) * vec2(1.0, 1.0 / 0.32));
+    col += vec3(0.25, 0.35, 0.55) * 0.05 * smoothstep(0.006, 0.0, abs(e - orbitR)) * (1.0 - U[2].x * 0.7); }
+  for (int i = 0; i < 8; i++) { if (i >= pc) break;
+    vec4 P = U[8 + i]; vec4 C = U[16 + i]; vec2 d = p - P.xy; float rad = P.z; float dl = length(d);
+    vec2 rd = rot2(d, -0.35); rd.y *= 3.4; float rr = length(rd) / rad;
+    float ringMask = smoothstep(1.35, 1.45, rr) * smoothstep(2.25, 2.05, rr) * (0.55 + 0.45 * sin(rr * 38.0));
+    vec3 ringCol = C.rgb * 1.3 * ringMask * C.w;
+    if (rd.y > 0.0) col += ringCol * 0.7;
+    if (dl < rad) { vec2 nxy = d / rad; float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy))); vec3 nrm = vec3(nxy, nz);
+      vec3 L = normalize(vec3(sun - P.xy, 0.55)); float diff = max(0.0, dot(nrm, L));
+      float bands = fbm(vec2(nxy.y * 5.0 + float(i) * 3.7, nxy.x * 1.4 + t * 0.04));
+      vec3 pcol = C.rgb * (0.5 + 0.7 * bands) * (0.06 + 1.15 * diff);
+      pcol += C.rgb * pow(1.0 - nz, 3.0) * (0.6 + P.w);
+      col = mix(col, pcol, smoothstep(1.0, 0.96, dl / rad)); }
+    if (rd.y <= 0.0) col += ringCol;
+    col += C.rgb * P.w * 0.012 / (abs(dl - rad) + 0.012) * smoothstep(rad * 3.5, rad, dl); }
+  int qc = int(U[7].y);
+  for (int i = 0; i < 36; i++) { if (i >= qc) break; vec4 Q = U[24 + i]; if (Q.z <= 0.0) continue; vec4 K = U[60 + i];
+    vec2 d = p - Q.xy; vec2 dir = normalize(Q.xy - sun + vec2(1e-4, 0.0));
+    float along = dot(d, dir), across = dot(d, vec2(-dir.y, dir.x));
+    float a2 = along < 0.0 ? along / (1.0 + Q.w * 30.0) : along;
+    float dd = a2 * a2 + across * across; col += K.rgb * Q.z * (0.00002 / (dd + 0.00003) + 0.45 * exp(-dd * 14000.0)) * K.a; }
+  frag = vec4(col, 1.0);
+}
+</script>
+<script id="fs-feedback" type="x-shader">
+uniform sampler2D scene, prev;
+void main() {
+  float trip = U[2].x, feedback = U[2].w, evolve = U[1].z, calm = U[6].w, dreamy = U[7].z, zoom = U[7].w;
+  vec2 centre = vec2(0.5, 0.5 + U[4].w);
+  vec2 c = uv - centre;
+  float k = 1.0 - (0.004 + 0.018 * zoom) * (0.3 + feedback);
+  vec2 pc = rot2(c, 0.0025 * (0.3 + evolve) * trip) * k + centre;
+  vec2 px = (1.0 + 3.0 * dreamy) / vec2(textureSize(prev, 0));
+  vec3 pv = 0.5 * texture(prev, pc).rgb + 0.125 * (texture(prev, pc + vec2(px.x, 0)).rgb + texture(prev, pc - vec2(px.x, 0)).rgb + texture(prev, pc + vec2(0, px.y)).rgb + texture(prev, pc - vec2(0, px.y)).rgb);
+  pv = hueRotate(pv, 0.035 * trip * (1.0 - 0.85 * calm));
+  vec3 cur = texture(scene, uv).rgb;
+  frag = vec4(min(max(cur, pv * feedback), vec3(48.0)), 1.0);
+}
+</script>
+<script id="fs-bright" type="x-shader">
+uniform sampler2D src;
+void main() { vec3 c = texture(src, uv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); float thr = mix(0.95, 0.22, U[1].w); frag = vec4(c * smoothstep(thr * 0.6, thr * 1.6, l), 1.0); }
+</script>
+<script id="fs-blur" type="x-shader">
+uniform sampler2D src; uniform vec4 dir;
+void main() { vec2 texel = dir.xy / vec2(textureSize(src, 0)) * dir.z; float wts[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+  vec3 acc = texture(src, uv).rgb * wts[0];
+  for (int i = 1; i < 5; i++) { vec2 o = texel * float(i); acc += (texture(src, uv + o).rgb + texture(src, uv - o).rgb) * wts[i]; }
+  frag = vec4(acc, 1.0); }
+</script>
+<script id="fs-composite" type="x-shader">
+uniform sampler2D scene, bloom;
+void main() {
+  vec2 c = uv - 0.5; float trip = U[2].x, ca = U[2].y, hue = U[2].z, bloomAmt = U[1].w, dreamy = U[7].z;
+  float r2 = dot(c, c); vec2 off = c * ca * (0.5 + r2 * 2.5) * 0.03;
+  vec3 col = vec3(texture(scene, uv + off).r, texture(scene, uv).g, texture(scene, uv - off).b);
+  vec3 bl = vec3(texture(bloom, uv + off * 1.6).r, texture(bloom, uv).g, texture(bloom, uv - off * 1.6).b);
+  col += bl * (0.35 + 1.7 * bloomAmt);
+  col = mix(col, col * 0.55 + bl * 1.5, clamp(dreamy * 0.65, 0.0, 1.0));
+  col = hueRotate(col, hue);
+  float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = max(vec3(0.0), mix(vec3(l), col, 1.0 + trip * 0.45));
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+  col *= 1.0 - smoothstep(0.18, 0.75, r2) * 0.55;
+  float g = fract(sin(dot(uv * U[0].xy + U[0].z, vec2(12.9898, 78.233))) * 43758.5453); col += (g - 0.5) * 0.01;
+  col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+  frag = vec4(col, 1.0);
+}
+</script>
+
+<script>
+const SPEC = /*__SPEC__*/;
+const LFOT = /*__LFO__*/;
+const LIGHTS = { source:'#ff9e4d', bands:'#4df2b8', chop:'#61c2ff', particle:'#ff6bc2', harmony:'#a380ff', space:'#528fff' };
+const PRESETS = /*__PRESETS__*/;
+const DIVS = SPEC.find(s => s.id === 'segDiv').strings;
+const WEB = { source:['live','capture'], segOrder:['forward','reverse','random','walk','pingpong'], snap:['key','fifths','free'],
+  scale:['auto','major','minor','dorian','lydian','pentMajor','pentMinor','whole'], resTune:['segment','key','fifths'], quality:['eco','normal','lush'] };
+const ACC = { source:'--amber', bands:'--green', chop:'--cyan', particle:'--magenta', harmony:'--violet', space:'--cyan', master:'--amber' };
+const TABS = [['source','SOURCE'],['bands','BANDS'],['chop','CHOP'],['particle','PARTICLE'],['harmony','HARMONY'],['space','SPACE']];
+const ITEMS = {
+  source: ['k:source','t:freeze','cap','k:captureLen','k:span'],
+  chop: ['k:segments','t:segSync','k:segDiv','k:segTime','k:segOrder','k:stretch','k:bloom','k:evolve','k:drift'],
+  particle: ['k:density','k:life','k:body','k:pitchUp','k:upProb','k:particles','k:pitchDown','k:downProb','k:spread'],
+  harmony: ['k:snap','k:scale','k:key','k:resTune','k:resonance','k:ring','k:strum'],
+  space: ['k:space','k:size','k:decay','k:predelay','k:damp','k:revMod','k:width','k:shimmer','t:revFreeze:INFINITE'],
+};
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const S = Object.fromEntries(SPEC.map(s => [s.id, s]));
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+// ---------------- state
+const state = { v: {}, preset: 0, captureCount: 0, tab: 'source', expanded: false,
+  vis: { intensity: +(store('vi.int') ?? 1), calm: store('vi.calm') === '1', hud: store('vi.hud') !== '0', anim: store('vi.anim') !== '0' },
+  eff: {}, user: (() => { try { return JSON.parse(store('vi.user') || '[]'); } catch (e) { return []; } })(), presetIsUser: false };
+for (const s of SPEC) state.v[s.id] = s.def;
+const tel = { out: 0, inp: 0, parts: new Float32Array(216), seg: 0, segs: 4, has: false, root: 0, minor: false, chroma: new Array(12).fill(0), ph: 0, bpm: 120 };
+
+function fmt(s, v) {
+  switch (s.disp) {
+    case 'pct': return Math.round(v * 100) + '%';
+    case 'bipct': return (v > 0.005 ? '+' : '') + Math.round(v * 100) + '%';
+    case 'hz': if (v < 1) { const p = 1 / v; return p >= 10 ? p.toFixed(0) + 's' : p.toFixed(1) + 's'; } return v.toFixed(2) + 'Hz';
+    case 'sec': return v < 10 ? v.toFixed(2) + 's' : v.toFixed(1) + 's';
+    case 'ms': return Math.round(v * 1000) + 'ms';
+    case 'db': return v <= -47.99 ? '-inf' : (v >= 0 ? '+' : '') + v.toFixed(1) + 'dB';
+    case 'st': return Math.round(v) + 'st';
+    case 'x': return v.toFixed(1) + 'x';
+    case 'int': return String(Math.round(v));
+    case 'enum': return s.strings[Math.round(v - s.min)] ?? String(v);
+    default: return v >= 0.5 ? 'ON' : 'OFF';
+  }
+}
+const CURVE = new Set(['captureLen','span','segTime','stretch','life','ring','predelay']);
+const norm = (s, v) => { if (s.disp === 'hz') return Math.min(1, Math.max(0, Math.log(v / s.min) / Math.log(s.max / s.min))); const t = Math.min(1, Math.max(0, (v - s.min) / (s.max - s.min))); return CURVE.has(s.id) ? Math.sqrt(t) : t; };
+const denorm = (s, n) => { n = Math.min(1, Math.max(0, n)); if (s.disp === 'hz') return s.min * Math.pow(s.max / s.min, n); const t = CURVE.has(s.id) ? n * n : n; let v = s.min + t * (s.max - s.min); if (s.kind !== 'cont') v = Math.round(v); return v; };
+
+function toWeb() {
+  const v = state.v, o = {};
+  for (const s of SPEC) {
+    if (s.id === 'capture' || s.id.includes('Lfo')) continue;
+    const x = state.eff[s.id] ?? v[s.id];
+    if (WEB[s.id]) o[s.id] = WEB[s.id][Math.round(x)];
+    else if (s.id === 'key') o.key = Math.round(x) - 1;
+    else if (s.id === 'segDiv') o.segDiv = DIVS[Math.round(x)];
+    else o[s.id] = x;
+  }
+  o.capture = state.captureCount;
+  return o;
+}
+
+// ---------------- audio
+let ctx = null, node = null, srcGain = null, demoTimer = null, fileSrc = null, fileBuf = null, running = false;
+async function startAudio() {
+  if (!ctx) {
+    ctx = new AudioContext({ latencyHint: 'interactive' });
+    const code = document.getElementById('worklet').textContent;
+    const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    await ctx.audioWorklet.addModule(url);
+    node = new AudioWorkletNode(ctx, 'interstellar-demo', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: { seed: 1 } });
+    node.port.onmessage = e => { const m = e.data; if (m && m.vis) Object.assign(tel, m); };
+    srcGain = ctx.createGain(); srcGain.gain.value = 1;
+    srcGain.connect(node); node.connect(ctx.destination);
+    sendParams();
+  }
+  await ctx.resume(); running = true; applySource();
+  document.getElementById('start').hidden = true;
+  document.getElementById('power').classList.add('on');
+}
+function stopAudio() {
+  running = false; if (ctx) ctx.suspend(); stopDemo();
+  document.getElementById('power').classList.remove('on');
+}
+function sendParams() { if (node) node.port.postMessage({ p: toWeb(), bpm: 96 }); }
+
+// demo pad: soft FM bell arpeggio (Am7 - Fmaj7 - C - G)
+const CHORDS = [[57,60,64,67],[53,57,60,64],[48,55,60,64],[55,59,62,67]], PATTERN = [0,1,2,3,2,1,3,0];
+let step = 0, nextTime = 0;
+function bell(t, midi, pan) {
+  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const car = ctx.createOscillator(), mod = ctx.createOscillator(), mg = ctx.createGain(), env = ctx.createGain(), p = ctx.createStereoPanner();
+  car.frequency.value = f; mod.frequency.value = f * 2; mg.gain.setValueAtTime(f * 1.4, t); mg.gain.exponentialRampToValueAtTime(f * 0.05, t + 1.2);
+  env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.16, t + 0.008); env.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  p.pan.value = pan; mod.connect(mg); mg.connect(car.frequency); car.connect(env); env.connect(p); p.connect(srcGain);
+  car.start(t); mod.start(t); car.stop(t + 2.5); mod.stop(t + 2.5);
+}
+function scheduleDemo() {
+  while (nextTime < ctx.currentTime + 0.25) {
+    const chord = CHORDS[Math.floor(step / 8) % 4];
+    bell(nextTime, chord[PATTERN[step % 8]] + (Math.floor(step / 4) % 2 === 0 ? 12 : 0), step % 2 ? 0.5 : -0.5);
+    step++; nextTime += 0.3;
+  }
+}
+function stopDemo() { if (demoTimer) clearInterval(demoTimer); demoTimer = null; if (fileSrc) { try { fileSrc.stop(); } catch (e) {} fileSrc = null; } }
+function applySource() {
+  if (!ctx || !running) return;
+  stopDemo();
+  const src = document.getElementById('source').value;
+  if (src === 'demo') { nextTime = ctx.currentTime + 0.05; scheduleDemo(); demoTimer = setInterval(scheduleDemo, 60); }
+  else if (src === 'file' && fileBuf) { fileSrc = ctx.createBufferSource(); fileSrc.buffer = fileBuf; fileSrc.loop = true; fileSrc.connect(srcGain); fileSrc.start(); }
+}
+
+// ---------------- panel
+const $ = id => document.getElementById(id);
+const accVar = sec => `var(${ACC[sec]})`;
+const controls = []; // {id, el, update}
+
+function arcPath(r) { // 270 degree arc, starts bottom-left (-135deg)
+  const a0 = (-225) * Math.PI / 180, a1 = 45 * Math.PI / 180;
+  const p = a => [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 1 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+const ARC = arcPath(46);
+
+function setParam(id, v, fromUser = true) {
+  const s = S[id]; v = Math.min(s.max, Math.max(s.min, s.kind === 'cont' ? v : Math.round(v)));
+  state.v[id] = v; controls.forEach(c => c.id === id && c.update());
+  if (id === 'source' || id === 'segSync') controls.forEach(c => c.dimCheck && c.dimCheck());
+  if (id === 'character') { const m = controls.find(c => c.id === 'character'); m && m.update(); }
+  sendParams();
+}
+
+function dragBehaviour(el, id, travelFn, onStart, onEnd) {
+  let y0 = 0, x0 = 0, n0 = 0, active = false;
+  el.addEventListener('pointerdown', e => { active = true; el.setPointerCapture(e.pointerId); y0 = e.clientY; x0 = e.clientX; n0 = norm(S[id], state.v[id]); onStart && onStart(); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!active) return; const d = (y0 - e.clientY + (e.clientX - x0) * 0.4) / travelFn(); if (Math.abs(y0 - e.clientY) + Math.abs(e.clientX - x0) > 2) el.dataset.moved = '1'; setParam(id, denorm(S[id], n0 + d)); });
+  const end = () => { if (!active) return; active = false; onEnd && onEnd(); setTimeout(() => delete el.dataset.moved, 0); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+
+function knob(id, sec, label) {
+  const s = S[id], stepped = s.kind !== 'cont';
+  const w = document.createElement('div'); w.className = 'ctl';
+  const steps = stepped ? s.max - s.min + 1 : 0;
+  const N = steps > 1 && steps <= 16 ? steps : 21;
+  let dots = '';
+  for (let i = 0; i < N; i++) { const a = (135 + 270 * i / (N - 1)) * Math.PI / 180, x = 50 + 45 * Math.cos(a), y = 50 + 45 * Math.sin(a);
+    dots += `<circle class="dot" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1"/><circle class="halo" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0"/><circle class="lit" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0"/><circle class="core" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0" fill="#fff"/>`; }
+  w.innerHTML = `<div class="knob" tabindex="0" role="slider" aria-label="${s.name}"><svg viewBox="0 0 100 100">${dots}<circle class="sat" r="0" cx="50" cy="50"/></svg><div class="skirt"><div class="cap"><i class="ptr"></i></div></div></div>` +
+    (stepped ? `<div class="lcd small"></div>` : '') + `<div class="name"></div>`;
+  const k = w.querySelector('.knob'), cap = w.querySelector('.cap'), lcd = w.querySelector('.lcd'), nm = w.querySelector('.name');
+  const lits = [...w.querySelectorAll('.lit')], cores = [...w.querySelectorAll('.core')], halos = [...w.querySelectorAll('.halo')], sat = w.querySelector('.sat');
+  lits.forEach(c => c.style.fill = 'var(--light)'); halos.forEach(c => c.style.fill = 'var(--light)');
+  let dragging = false, lastMod = null;
+  const c = { id, el: w, update() {
+    const v = state.v[id], n = norm(s, v), pos = n * (N - 1);
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1), reveal = Math.min(1, Math.max(0, pos - i + 1));
+      const r = reveal > 0 ? 0.9 + (1.1 + 3.6 * Math.pow(t, 1.15) - 0.9) * reveal : 0;
+      lits[i].setAttribute('r', r.toFixed(2)); lits[i].style.opacity = ((0.45 + 0.55 * t) * reveal).toFixed(3);
+      cores[i].setAttribute('r', (r * 0.6).toFixed(2)); cores[i].style.opacity = (t * 0.75 * reveal).toFixed(3);
+      const h = reveal > 0 && (dragging || t > 0.7); halos[i].setAttribute('r', h ? (r * 2.1).toFixed(2) : 0); halos[i].style.opacity = (0.1 * reveal * (dragging ? 1.6 : 1)).toFixed(3);
+    }
+    cap.style.transform = `rotate(${-135 + 270 * n}deg)`;
+    if (lcd) lcd.textContent = fmt(s, v);
+    nm.textContent = dragging && !stepped ? fmt(s, v) : (id === 'character' ? ['CLEAN','SHIMMER','DARK','CHOIR','GLASS'][Math.round(v * 4)] : (typeof label === 'function' ? label() : (label || s.short)));
+    k.setAttribute('aria-valuetext', fmt(s, v));
+  }, setMod(m) {
+    if (m === lastMod) return; lastMod = m;
+    if (m == null) { sat.setAttribute('r', 0); return; }
+    const a = (135 + 270 * norm(s, m)) * Math.PI / 180; sat.setAttribute('cx', 50 + 45 * Math.cos(a)); sat.setAttribute('cy', 50 + 45 * Math.sin(a)); sat.setAttribute('r', 3.6);
+  } };
+  dragBehaviour(k, id, () => stepped ? Math.max(90, steps * 18) : 220, () => { dragging = true; w.classList.add('active'); c.update(); }, () => { dragging = false; w.classList.remove('active'); c.update(); });
+  if (stepped) k.addEventListener('click', () => { if (k.dataset.moved) return; let v = state.v[id] + 1; if (v > s.max) v = s.kind === 'enum' ? s.min : s.max; setParam(id, v); });
+  else k.addEventListener('dblclick', () => setParam(id, s.def));
+  k.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); setParam(id, stepped ? state.v[id] + d : denorm(s, norm(s, state.v[id]) + d * 0.03)); });
+  const dimRule = { captureLen: () => state.v.source < 0.5, span: () => state.v.source >= 0.5, segDiv: () => state.v.segSync < 0.5, segTime: () => state.v.segSync >= 0.5 }[id];
+  if (dimRule) c.dimCheck = () => w.classList.toggle('dim', dimRule());
+  controls.push(c); c.update(); c.dimCheck && c.dimCheck();
+  return w;
+}
+
+function toggle(id, sec, label) {
+  const s = S[id]; const w = document.createElement('div'); w.className = 'ctl';
+  w.innerHTML = `<div class="led"></div><button class="pad" aria-label="${s.name}" aria-pressed="false"></button><div class="name">${label || s.short}</div>`;
+  const b = w.querySelector('.pad');
+  b.addEventListener('click', () => setParam(id, state.v[id] >= 0.5 ? 0 : 1));
+  const c = { id, el: w, update() { const on = state.v[id] >= 0.5; w.classList.toggle('lit', on); b.setAttribute('aria-pressed', on); } };
+  controls.push(c); c.update(); return w;
+}
+
+function captureBtn() {
+  const w = document.createElement('div'); w.className = 'ctl';
+  w.innerHTML = `<div class="led"></div><button class="pad" aria-label="Capture"></button><div class="name">CAPTURE</div>`;
+  w.querySelector('.pad').addEventListener('click', () => { state.captureCount++; sendParams(); w.classList.add('lit'); setTimeout(() => w.classList.remove('lit'), 350); });
+  return w;
+}
+
+function fader(id) {
+  const s = S[id]; const w = document.createElement('div'); w.className = 'ctl';
+  w.innerHTML = `<div class="fader" tabindex="0" role="slider" aria-label="${s.name}"><div class="slot"></div><div class="fdots"></div><div class="fcap"></div></div><div class="name"></div>`;
+  const f = w.querySelector('.fader'), cap = w.querySelector('.fcap'), nm = w.querySelector('.name'), box = w.querySelector('.fdots');
+  const ND = 16; for (let i = 0; i < ND; i++) { const d = document.createElement('i'); d.className = 'fdot'; d.style.bottom = `calc(${i / (ND - 1)} * (100% - 16px) + 8px)`; box.append(d); }
+  const dots = [...box.children]; let dragging = false;
+  const c = { id, el: w, update() {
+    const n = norm(s, state.v[id]); cap.style.bottom = `calc(${n} * (100% - 16px) + 8px)`;
+    dots.forEach((d, i) => { const t = i / (ND - 1), lit = t <= n + 0.001, r = lit ? 0.9 + 2 * t : 0.7;
+      d.style.width = d.style.height = (r * 2) + 'px';
+      d.style.background = lit ? `radial-gradient(rgba(255,255,255,${(0.75 * t).toFixed(2)}) 30%, var(--light) 70%)` : 'rgba(255,255,255,.12)';
+      d.style.opacity = lit ? (0.45 + 0.55 * t).toFixed(2) : 1; });
+    nm.textContent = dragging ? fmt(s, state.v[id]) : s.short; f.setAttribute('aria-valuetext', fmt(s, state.v[id])); },
+    setMod(m) { cap.style.boxShadow = m == null ? '' : '0 3px 4px rgba(0,0,0,.7), 0 0 0 1px #fff'; } };
+  dragBehaviour(f, id, () => f.clientHeight, () => { dragging = true; w.classList.add('active'); }, () => { dragging = false; w.classList.remove('active'); c.update(); });
+  f.addEventListener('dblclick', () => setParam(id, s.def));
+  controls.push(c); c.update(); return w;
+}
+
+// ---------------- LFOs (same maths as the native kernel)
+const LFO = { ph: new Array(12).fill(0), val: new Array(12).fill(0), a: new Array(12).fill(0), b: new Array(12).fill(0), rng: [...Array(12)].map((_, i) => (0x9E3779B9 * (i + 1)) >>> 0), beat: 0 };
+const lfoId = (l, f) => `${LFOT.screens[l >> 1]}Lfo${(l & 1) + 1}${['Rate','Sync','Div','Shape','Depth','Dest'][f]}`;
+function lfoRand(l) { LFO.rng[l] = (Math.imul(LFO.rng[l], 1664525) + 1013904223) >>> 0; return LFO.rng[l] / 4294967296 * 2 - 1; }
+function lfoTick(dt) {
+  const bpm = 96; LFO.beat += dt * bpm / 60;
+  const mod = {}; let any = false;
+  for (let l = 0; l < 12; l++) {
+    const g = f => state.v[lfoId(l, f)];
+    const sync = g(1) >= 0.5, beats = LFOT.divBeats[Math.round(g(2))], shape = Math.round(g(3));
+    let ph = sync ? (LFO.beat / beats) % 1 : LFO.ph[l] + dt * g(0);
+    if (ph >= 1 || ph < LFO.ph[l] - 0.5) { LFO.a[l] = LFO.b[l]; LFO.b[l] = lfoRand(l); }
+    ph -= Math.floor(ph); LFO.ph[l] = ph;
+    const A = LFO.a[l], B = LFO.b[l];
+    LFO.val[l] = [Math.sin(2 * Math.PI * ph), 1 - 4 * Math.abs(ph - 0.5), 2 * ph - 1, 1 - 2 * ph, ph < 0.5 ? 1 : -1, B, A + (B - A) * 0.5 * (1 - Math.cos(Math.PI * ph))][shape] ?? 0;
+    const dest = Math.round(g(5)), depth = g(4), list = LFOT.dests[LFOT.screens[l >> 1]];
+    if (dest >= 1 && dest <= list.length && depth !== 0) { const id = list[dest - 1]; mod[id] = (mod[id] || 0) + LFO.val[l] * depth * 0.5; any = true; }
+  }
+  const eff = {};
+  for (const id in mod) { const s = S[id]; eff[id] = Math.min(s.max, Math.max(s.min, state.v[id] + mod[id] * (s.max - s.min))); }
+  state.eff = eff;
+  return any;
+}
+
+function lfoModule(sec, n) {
+  const l = LFOT.screens.indexOf(sec) * 2 + (n - 1), id = f => lfoId(l, f);
+  const w = document.createElement('div'); w.className = 'lfo'; w.dataset.lfo = l;
+  const destSpec = S[id(5)];
+  w.innerHTML = `<canvas class="orbit" title="Tap to change shape" aria-label="LFO ${n} orbit display"></canvas><div class="lbody"><div class="ltop"><span class="lname">LFO ${n}</span>
+    <select aria-label="LFO ${n} destination">${destSpec.strings.map((t, i) => `<option value="${i}">${i ? '&#x21B3; ' + t : 'NONE'}</option>`).join('')}</select></div>
+    <div class="lctl"></div></div>`;
+  const ctl = w.querySelector('.lctl'), sel = w.querySelector('select'), cv = w.querySelector('canvas');
+  const sync = state.v[id(1)] >= 0.5;
+  ctl.append(sync ? knob(id(2), sec, 'LENGTH') : knob(id(0), sec, () => fmt(S[id(0)], state.v[id(0)])), knob(id(4), sec, 'DEPTH'));
+  const btns = document.createElement('div'); btns.className = 'lbtns';
+  btns.innerHTML = `<button class="lcdbtn sync ${sync ? 'on' : ''}">${sync ? 'SYNC' : 'FREE'}</button><button class="lcdbtn shape"></button>`;
+  ctl.append(btns);
+  const shapeBtn = btns.querySelector('.shape');
+  const nextShape = () => setParam(id(3), (state.v[id(3)] + 1) % 7);
+  shapeBtn.onclick = nextShape; cv.onclick = nextShape;
+  btns.querySelector('.sync').onclick = () => { setParam(id(1), state.v[id(1)] >= 0.5 ? 0 : 1); buildSection(); };
+  sel.onchange = () => setParam(id(5), +sel.value);
+  const c = { id: '__lfo' + l, el: w, update() {
+    sel.value = String(Math.round(state.v[id(5)])); shapeBtn.textContent = fmt(S[id(3)], state.v[id(3)]).toUpperCase();
+    w.classList.toggle('on', state.v[id(5)] >= 0.5 && state.v[id(4)] !== 0); w.classList.toggle('off', !(state.v[id(5)] >= 0.5));
+  } };
+  // re-render when this LFO's own params change
+  for (let f = 0; f < 6; f++) controls.push({ id: id(f), el: w, update: c.update });
+  c.update();
+  return w;
+}
+
+function bestGrid(n, W, H, max = 84) {
+  let best = [1, 0];
+  for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols); const k = Math.min(W / cols / 1.45, H / rows / 1.9, max); if (k >= best[1] - 0.5) best = [cols, k]; }
+  return [best[0], Math.max(28, best[1])];
+}
+
+function buildSection() {
+  const sectionEl = $('section'); sectionEl.innerHTML = '<div class="grid" id="grid"></div><div class="lfobar" id="lfobar"></div>'; const host = $('grid'); for (let i = controls.length - 1; i >= 0; i--) if (!controls[i].master) controls.splice(i, 1);
+  const sec = state.tab;
+  if (sec === 'bands') {
+    const g = document.createElement('div'); g.className = 'bands';
+    g.append(knob('tonal', 'bands'), ...['band1','band2','band3','band4','band5','band6'].map(fader));
+    host.append(g);
+  } else {
+    for (const it of ITEMS[sec]) {
+      const [t, id, label] = it.split(':');
+      host.append(t === 'k' ? knob(id, sec) : t === 't' ? toggle(id, sec, label) : captureBtn());
+    }
+  }
+  const lb = $('lfobar'); const sep = document.createElement('div'); sep.className = 'sep';
+  lb.append(lfoModule(sec, 1), sep, lfoModule(sec, 2));
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === sec));
+  $('unit').style.setProperty('--light', LIGHTS[sec]);
+  layout();
+}
+
+function buildMaster() {
+  const m = $('master'); m.innerHTML = '';
+  const before = controls.length;
+  m.append(captureBtn(), toggle('freeze', 'master'), knob('character', 'master'), knob('mix', 'master'), knob('level', 'master'), knob('quality', 'master'));
+  for (let i = before; i < controls.length; i++) controls[i].master = true;
+}
+
+function layout() {
+  const unit = $('unit'); const W = unit.clientWidth, H = unit.clientHeight;
+  unit.classList.toggle('wide', W > H * 1.25);
+  unit.classList.toggle('expanded', state.expanded);
+  const secEl = $('section'), sr = secEl.getBoundingClientRect();
+  secEl.style.setProperty('--lh', Math.min(112, Math.max(70, sr.height * 0.34)) + 'px');
+  const sec = $('grid'), r = sec.getBoundingClientRect();
+  if (state.tab === 'bands') {
+    sec.style.setProperty('--k', Math.min(78, r.width / 8.5, r.height * 0.5) + 'px');
+    sec.style.setProperty('--fh', Math.max(60, r.height - 40) + 'px'); sec.style.gridTemplateColumns = '1fr';
+  } else {
+    const n = sec.children.length, [cols, k] = bestGrid(n, r.width - 12, r.height - 12);
+    sec.style.setProperty('--k', k + 'px'); sec.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  }
+  const mr = $('master').getBoundingClientRect();
+  $('master').style.setProperty('--k', Math.min(74, mr.width / 6 / 1.45, mr.height / 1.95) + 'px');
+  resizeGL();
+}
+
+function allPresets() { return [...PRESETS, ...state.user.map(u => ({ name: u.name, category: 'User', values: u.values }))]; }
+function presetLabel() { const p = allPresets()[state.preset]; $('presetName').textContent = p ? `${p.category.toUpperCase()} · ${p.name.toUpperCase()}` : 'INIT'; }
+function loadPreset(i) {
+  const all = allPresets();
+  state.preset = (i + all.length) % all.length;
+  const p = all[state.preset];
+  for (const s of SPEC) if (s.id !== 'capture') state.v[s.id] = p.values[s.id] ?? s.def;
+  state.captureCount++;
+  if (state.tab) buildSection();
+  controls.forEach(c => { c.update(); c.dimCheck && c.dimCheck(); });
+  presetLabel(); sendParams();
+}
+function saveUser() { store('vi.user', JSON.stringify(state.user)); }
+function currentValues() { const v = {}; for (const s of SPEC) if (s.id !== 'capture') v[s.id] = state.v[s.id]; return v; }
+function makeBank(scope) {
+  const cur = allPresets()[state.preset];
+  const presets = scope === 'current' ? [{ name: cur ? cur.name : 'Init', category: cur ? cur.category : 'User', values: currentValues() }]
+    : [...(scope === 'all' ? PRESETS.map(p => ({ name: p.name, category: p.category, values: Object.fromEntries(SPEC.filter(s => s.id !== 'capture').map(s => [s.id, p.values[s.id] ?? s.def])) })) : []),
+       ...state.user.map(u => ({ name: u.name, category: 'User', values: u.values }))];
+  return { format: 'VekturInterstellarBank', version: 1, name: scope === 'current' ? (cur ? cur.name : 'Init') : scope === 'user' ? 'My Interstellar Bank' : 'Vektur Interstellar', created: new Date().toISOString(), presets };
+}
+function importBank(bank) {
+  if (!bank || (bank.format !== 'VekturInterstellarBank' && bank.format !== 'VectaInterstellarBank') || !Array.isArray(bank.presets)) throw new Error("That file isn't a Vektur Interstellar preset bank.");
+  if (bank.version > 1) throw new Error('That bank was made by a newer version. Update to import it.');
+  const names = new Set(state.user.map(u => u.name)); let n = 0;
+  for (const e of bank.presets) {
+    const values = {};
+    for (const s of SPEC) if (s.id !== 'capture') { const x = e.values && typeof e.values[s.id] === 'number' && isFinite(e.values[s.id]) ? e.values[s.id] : s.def; values[s.id] = Math.min(s.max, Math.max(s.min, x)); }
+    let base = String(e.name || 'Imported').slice(0, 60).trim() || 'Imported', name = base, k = 2;
+    while (names.has(name)) name = `${base} (${k++})`;
+    names.add(name); state.user.push({ name, values }); n++;
+  }
+  saveUser(); return n;
+}
+let downloads;
+async function exportBank(scope, note) {
+  const bank = makeBank(scope);
+  if (!bank.presets.length) { note('No user presets to export yet.'); return; }
+  if (downloads === undefined) downloads = window.claude && claude.use ? await claude.use('downloads') : null;
+  if (!downloads) { note('Exporting files is not available in this view. In the app, banks save to Files or share by AirDrop.'); return; }
+  try { await downloads.save({ filename: bank.name.replace(/[\\/:*?"<>|]/g, '-') + '.vibank.json', data: JSON.stringify(bank, null, 2) }); note(`Exported ${bank.presets.length} preset${bank.presets.length === 1 ? '' : 's'}.`); }
+  catch (e) { note(e && e.code === 'declined' ? 'Export cancelled.' : 'Export is not available here right now.'); }
+}
+
+// ---------------- overlays
+const GUIDE = [
+  ['What Interstellar does', 'cyan', 'Interstellar turns any sound into a slowly evolving ambient pad. It listens to the incoming audio, chops it into segments, analyses each moment into six frequency bands, then releases pitched particles snapped to the detected key. Tuned resonators and a shimmering stereo reverb finish the sound.'],
+  ['This browser demo', 'amber', 'Press the power button or Play. DEMO PAD plays a soft bell arpeggio into the effect; YOUR FILE… loops an audio file from your device through it. It runs the same Interstellar engine as Vektur Vortex. The App Store version is an AUv3 effect you load in GarageBand, AUM or Logic Pro.'],
+  ['Source', 'amber', 'LIVE keeps a rolling buffer of the last few seconds (SPAN). CAPTURE records a fixed slice (CAP LEN) when you press CAPTURE (also on preset load) and loops it. FREEZE holds the live buffer so the pad stays while you play something else.'],
+  ['Bands', 'green', 'TONAL focuses on pitched content and ignores noise. The six faders weight how much each band (Sub to Air) feeds the pad and where particles are born.'],
+  ['Chop', 'cyan', 'SEGMENTS splits the source into up to 16 slices visited in ORDER. Each lasts TIME, or a DIVISION when SYNC is on. STRETCH slows the playhead (up to 50x), BLOOM smears the spectrum. EVOLVE adds slow random variation; DRIFT adds detune and wander.'],
+  ['Particles', 'magenta', 'DENSITY sets how many particles live, LIFE how long. UP ST / DOWN ST set the largest jump and UP % / DOWN % how often a particle is pitched. BODY is the bed underneath, PARTICLE the particle level, SPREAD their width.'],
+  ['Harmony', 'violet', 'SNAP quantises particle pitches to the scale, to fifths, or leaves them free. SCALE and KEY follow the detected key in Auto. RESONATE blends tuned resonators; RING sets their sustain and STRUM sweeps them with the segments.'],
+  ['Space', 'cyan', 'SPACE blends the reverb; SIZE, DECAY, PRE-DLY, DAMP and MOD shape it; WIDTH spreads it; SHIMMER adds octave-up sparkle. INFINITE freezes the tail.'],
+  ['LFOs', 'violet', 'Every screen has two LFOs of its own. Choose one of that screen\'s dials in the destination menu and the LFO moves it; the dial shows a small satellite riding with the modulation. SYNC locks the LFO to the tempo and bars (LENGTH from 1/4 note to 64 bars); FREE runs in Hz, from slow drifts of several minutes up to 10 Hz. DEPTH is bipolar. Shapes: Sine, Triangle, Ramp Up, Ramp Down, Square, Random and Drift. Tap the orbit to change shape.'],
+  ['Preset banks', 'green', 'Save your own presets with the save button in the header. In the preset browser, EXPORT saves the current preset, your user presets or everything as a .vibank file; IMPORT BANK adds the presets in a bank to User. The app uses the same format, so banks move between the app and this demo.'],
+  ['The display', 'cyan', 'Every particle you hear flies out of the central star as a comet: pitched up glows cyan to violet, pitched down amber to red. Each planet is a segment and the lit one is playing. Higher DECAY, SPACE, SHIMMER and INFINITE push the picture into feedback trails, bloom, colour drift and chromatic aberration. Tap the display to expand it.'],
+  ['Controls', 'green', 'Drag knobs up or down. Double-click a knob or fader to reset it. Click a stepped knob to move to its next value.'],
+];
+const APPS = [
+  ['Vektur Vortex', 'cyan', 'Hybrid synthesiser · AUv3', 'Seven synth engines, deep modulation, a full studio FX chain and audio-reactive visuals. The original home of Interstellar.', 'https://dreammusictemple.github.io/index.html#vektur-vortex'],
+  ['Vektur Drum', 'amber', '12-track drum synth · AUv3', 'Hybrid drum synth, FM percussion and breakbeat sampler with song generation, BREAK LAB slicing, A/B morph and X/Y pads.', 'https://dreammusictemple.github.io/vektur-drum.html'],
+  ['Vektur Modular', 'green', 'Modular synthesiser · AUv3', 'Vintage-inspired modular synth with 77 modules, 500+ patch points and 700 factory presets.', 'https://dreammusictemple.github.io/vektur-modular.html'],
+  ['Vektur VJ', 'magenta', 'Live visual instrument · iPad · AUv3', 'Build generators, video, camera and code into scenes and play them in time with music, with everything reacting to sound.', 'https://dreammusictemple.github.io/index.html#vektur-vj'],
+];
+function info(title, c, html) { return `<div class="info" style="--c:var(--${c})"><h3>${title}</h3>${html}</div>`; }
+function openOverlay(kind, page = 'guide') {
+  const o = $('overlay'); o.hidden = false;
+  if (kind === 'presets') {
+    const all = allPresets(), cats = [...new Set(PRESETS.map(p => p.category)), 'User'];
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    o.innerHTML = `<div class="card"><div class="top"><h2>PRESETS</h2><button class="chrome" data-close aria-label="Close">&#x2715;</button></div><div class="scroll">` +
+      cats.map(c => `<div class="cat">${c.toUpperCase()}</div>` + (c === 'User' && !state.user.length ? '<p class="note">No user presets yet. Shape a sound and press the save button in the header, or import a bank.</p>' : `<div class="plist">` + all.map((p, i) => p.category === c ? `<button data-p="${i}" class="${i === state.preset ? 'on' : ''}">${esc(p.name)}</button>` : '').join('') + '</div>')).join('') +
+      `</div><div class="cat" style="color:var(--engrave)">BANKS</div><div class="bankrow"><button class="btn" id="imp">IMPORT BANK</button><button class="btn" data-x="current">EXPORT CURRENT</button><button class="btn" data-x="user" ${state.user.length ? '' : 'disabled'}>EXPORT USER</button><button class="btn" data-x="all">EXPORT ALL</button><input type="file" id="bankfile" accept=".vibank,.json,application/json" multiple hidden></div><p class="note" id="banknote">Banks are .vibank files (JSON) - the same format the app imports and exports.</p></div>`;
+    o.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { loadPreset(+b.dataset.p); closeOverlay(); });
+    const note = t => { const n = o.querySelector('#banknote'); if (n) n.textContent = t; };
+    o.querySelectorAll('[data-x]').forEach(b => b.onclick = () => exportBank(b.dataset.x, note));
+    o.querySelector('#imp').onclick = () => o.querySelector('#bankfile').click();
+    o.querySelector('#bankfile').onchange = async e => { let total = 0;
+      for (const f of e.target.files) { try { total += importBank(JSON.parse(await f.text())); } catch (err) { note(err.message || 'Could not read that file.'); return; } }
+      openOverlay('presets'); const n = $('banknote'); if (n) n.textContent = `Imported ${total} preset${total === 1 ? '' : 's'} into User.`; };
+  } else if (kind === 'save') {
+    const cur = allPresets()[state.preset];
+    o.innerHTML = `<div class="card"><div class="top"><h2>SAVE PRESET</h2><button class="chrome" data-close aria-label="Close">&#x2715;</button></div><div class="saverow"><input id="pname" maxlength="60" placeholder="Preset name" value="${cur && cur.category === 'User' ? cur.name.replace(/"/g, '&quot;') : ''}"><button class="btn" id="psave">SAVE</button></div><p class="note">Saving with an existing user preset's name replaces it. User presets stay in this browser; export a bank to keep or share them.</p></div>`;
+    const inp = o.querySelector('#pname'); setTimeout(() => inp.focus(), 50);
+    const doSave = () => { const name = inp.value.trim(); if (!name) return; const i = state.user.findIndex(u => u.name === name);
+      if (i >= 0) state.user[i].values = currentValues(); else state.user.push({ name, values: currentValues() });
+      saveUser(); state.preset = PRESETS.length + state.user.findIndex(u => u.name === name); presetLabel(); closeOverlay(); };
+    o.querySelector('#psave').onclick = doSave; inp.onkeydown = e => { if (e.key === 'Enter') doSave(); };
+  } else {
+    const pages = { guide: GUIDE.map(([t, c, p]) => info(t, c, `<p>${p}</p>`)).join(''),
+      visuals: info('Animations', 'cyan', `<div class="setrow"><label for="anim">Animations - turn off to save CPU and battery (the sound is unaffected)</label><input id="anim" type="checkbox" ${state.vis.anim ? 'checked' : ''}></div>`) + info('Psychedelic intensity', 'magenta', `<div class="setrow"><label for="int">Feedback, bloom, hue drift and colour fringing at high DECAY / SPACE / SHIMMER / INFINITE</label><input id="int" type="range" min="0" max="1.5" step="0.01" value="${state.vis.intensity}"></div>`) +
+        info('Comfort', 'amber', `<div class="setrow"><label for="calm">Calm visuals (slower colour, fewer flashes)</label><input id="calm" type="checkbox" ${state.vis.calm ? 'checked' : ''}></div><div class="setrow"><label for="hudc">Show key, segment and tempo readouts</label><input id="hudc" type="checkbox" ${state.vis.hud ? 'checked' : ''}></div><p class="note">Photosensitivity warning: at high settings the display shows moving, colour-cycling and flashing patterns. Use Calm visuals if you are sensitive to flashing light.</p>`),
+      about: info('Vektur Interstellar', 'cyan', '<p>Spectral particle ambient effect. AUv3 for iPhone and iPad, version 1.0.0.</p>') +
+        info('Developer', 'amber', '<p>Dream Music Temple. Sound design and presets by DMT Cymatics.</p><p>Interstellar began as an FX stage in the Vektur Vortex synthesiser and is now its own plug-in.</p>') +
+        info('Contact & support', 'green', `<div class="copyrow"><span id="mail">DMTcymatics@humanoid.net</span><button data-copy="DMTcymatics@humanoid.net">Copy</button></div><p class="note">Include your device, iOS version, host app and preset with bug reports.</p><div class="copyrow"><a href="https://dreammusictemple.github.io/vektur-interstellar.html" target="_blank" rel="noopener">dreammusictemple.github.io/vektur-interstellar.html</a></div>`) +
+        info('Privacy', 'violet', '<p>Vektur Interstellar collects no data. No accounts, no ads, no tracking, and it works fully offline. Audio is processed on your device only.</p><div class="copyrow"><a href="https://dreammusictemple.github.io/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div>'),
+      apps: APPS.map(([n, c, st, d, l]) => info(n, c, `<div class="status">${st}</div><p>${d}</p>` + (l ? `<div class="copyrow"><a href="${l}" target="_blank" rel="noopener">${l.replace('https://', '')}</a></div>` : ''))).join('') + '<p class="note">All apps by Dream Music Temple.</p>' };
+    const names = { guide: 'GUIDE', visuals: 'VISUALS', about: 'ABOUT', apps: 'MORE APPS' };
+    o.innerHTML = `<div class="card"><div class="top"><h2>SETTINGS</h2><button class="chrome" data-close aria-label="Close">&#x2715;</button></div><div class="ptabs">` +
+      Object.keys(names).map(k => `<button data-page="${k}" class="${k === page ? 'on' : ''}">${names[k]}</button>`).join('') + `</div><div class="scroll">${pages[page]}</div></div>`;
+    o.querySelectorAll('[data-page]').forEach(b => b.onclick = () => openOverlay('settings', b.dataset.page));
+    const int = o.querySelector('#int'); if (int) int.oninput = () => { state.vis.intensity = +int.value; store('vi.int', int.value); };
+    const anim = o.querySelector('#anim'); if (anim) anim.onchange = () => { state.vis.anim = anim.checked; store('vi.anim', anim.checked ? '1' : '0'); $('animoff').hidden = anim.checked; };
+    const calm = o.querySelector('#calm'); if (calm) calm.onchange = () => { state.vis.calm = calm.checked; store('vi.calm', calm.checked ? '1' : '0'); };
+    const hudc = o.querySelector('#hudc'); if (hudc) hudc.onchange = () => { state.vis.hud = hudc.checked; store('vi.hud', hudc.checked ? '1' : '0'); $('hud').hidden = !hudc.checked; };
+    o.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy).then(() => b.textContent = 'Copied', () => { const r = document.createRange(); r.selectNodeContents($('mail')); getSelection().removeAllRanges(); getSelection().addRange(r); }); });
+  }
+  o.querySelector('[data-close]').onclick = closeOverlay;
+  o.onclick = e => { if (e.target === o) closeOverlay(); };
+}
+function closeOverlay() { $('overlay').hidden = true; $('overlay').innerHTML = ''; }
+
+// ---------------- WebGL cosmos (port of Cosmos.metal)
+const cv = $('gl'); const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+let G = null;
+function initGL() {
+  if (!gl) return;
+  const hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
+  const src = id => document.getElementById(id).textContent;
+  const sh = (type, s) => { const o = gl.createShader(type); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const vs = sh(gl.VERTEX_SHADER, src('vs').trim());
+  const prog = id => { const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, src('common').trim() + '\n' + src(id))); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+  G = { hdr, scene: prog('fs-scene'), feedback: prog('fs-feedback'), bright: prog('fs-bright'), blur: prog('fs-blur'), composite: prog('fs-composite'), tex: [], vao: gl.createVertexArray(), w: 0, h: 0, fi: 0 };
+}
+function makeTarget(w, h) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  if (G.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return { t, fb, w, h };
+}
+function resizeGL() {
+  if (!G) return;
+  const dpr = Math.min(2, devicePixelRatio || 1), r = cv.getBoundingClientRect();
+  const W = Math.max(2, Math.round(r.width * dpr)), H = Math.max(2, Math.round(r.height * dpr));
+  if (W === cv.width && H === cv.height && G.tex.length) return;
+  cv.width = W; cv.height = H;
+  const w = Math.round(W * 0.85), h = Math.round(H * 0.85);
+  G.w = w; G.h = h; G.tex = [makeTarget(w, h), makeTarget(w, h), makeTarget(w, h), makeTarget(w >> 1, h >> 1), makeTarget(w >> 1, h >> 1)];
+}
+const U = new Float32Array(99 * 4);
+const VS = { time: 0, travel: 0, nebT: 0, hue: 0, last: 0, sm: {}, ang: [...Array(8)].map((_, i) => i * 2.399), glow: new Array(8).fill(0) };
+const sm = (k, t, dt, rate = 4) => { const c = VS.sm[k] ?? t; const v = c + (t - c) * (1 - Math.exp(-dt * rate)); VS.sm[k] = v; return v; };
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function hueRot(c, a) { const k = 0.57735027, ca = Math.cos(a), sa = Math.sin(a), d = k * k * (c[0] + c[1] + c[2]) * (1 - ca);
+  const cr = [k * c[2] - k * c[1], k * c[0] - k * c[2], k * c[1] - k * c[0]]; return [0, 1, 2].map(i => c[i] * ca + cr[i] * sa + d); }
+const PAL = [[[.05,.15,.45],[.10,.55,.75],[.85,.90,1]],[[.35,.10,.55],[.15,.75,.95],[1,.75,.95]],[[.25,.02,.08],[.35,.05,.35],[1,.45,.25]],[[.45,.25,.05],[.55,.20,.55],[1,.9,.6]],[[.05,.30,.35],[.60,.95,.90],[.9,1,1]]];
+const mix3 = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+function partColour(s) { if (s > 0.5) return mix3([.3,.9,1], [.78,.45,1], Math.min(1, s / 24)); if (s < -0.5) return mix3([1,.7,.3], [1,.28,.42], Math.min(1, -s / 24)); return [1,.94,.82]; }
+const set4 = (i, a, b, c, d) => { U[i*4] = a; U[i*4+1] = b; U[i*4+2] = c; U[i*4+3] = d; };
+const hash = x => { const s = Math.sin(x * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+function fillUniforms(dt, aspect) {
+  const v = state.v, vis = state.vis;
+  const calm = vis.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const out = sm('out', Math.min(1, tel.out * 3.2), dt, 10), inL = sm('in', Math.min(1, tel.inp * 3.2), dt, 10);
+  const tail = v.decay * 0.6 + v.space * 0.4;
+  let trip = sstep(0.45, 1.0, tail) * 0.75 + v.shimmer * 0.2 + (v.revFreeze >= .5 ? 0.6 : 0) + (v.freeze >= .5 ? 0.12 : 0) + v.bloom * 0.08;
+  trip = sm('trip', Math.min(1.25, trip) * vis.intensity * (calm ? 0.45 : 1), dt, 2);
+  const feedback = Math.min(calm ? 0.78 : 0.9, 0.3 + trip * 0.55);
+  const chroma = (trip * (0.35 + v.width * 0.65) + out * 0.25 * vis.intensity) * (calm ? 0.3 : 1);
+  const dreamy = Math.min(1, trip * 0.75), bloom = Math.min(1, v.bloom * 0.55 + v.shimmer * 0.3 + trip * 0.3 + out * 0.15), zoom = Math.min(1.4, 0.15 + trip * 0.8 + v.drift * 0.3);
+  const speed = 0.12 + v.drift * 0.8 + out * 1.4 + trip * 0.9 + (v.freeze >= .5 ? -0.08 : 0), stretchN = Math.log(Math.max(1, v.stretch)) / Math.log(50);
+  VS.time += dt; VS.travel += dt * sm('speed', speed * (1.1 - stretchN * 0.5), dt, 3); VS.nebT += dt * (0.25 + v.evolve * 1.2 + trip * 0.6);
+  VS.hue = (VS.hue + dt * (trip * 0.35 + v.evolve * 0.04) * (calm ? 0.15 : 1)) % (Math.PI * 2);
+  const sunY = 0.06;
+  set4(0, G.w, G.h, VS.time, aspect); set4(1, v.density, VS.travel, v.evolve, bloom); set4(2, trip, chroma, VS.hue, feedback);
+  set4(3, out, inL, v.character, VS.nebT); set4(4, tel.ph, tel.seg, tel.has ? 1 : 0, sunY); set4(5, v.body, v.resonance, v.size, v.shimmer);
+  set4(6, v.width, stretchN, v.freeze >= .5 ? 1 : 0, calm ? 1 : 0);
+  const c = Math.min(1, Math.max(0, v.character)) * 4, ci = Math.min(3, Math.floor(c)), cf = c - ci;
+  let pal = [0, 1, 2].map(j => mix3(PAL[ci][j], PAL[ci + 1][j], cf));
+  if (tel.has) { const a = sm('kh', tel.root / 12 * Math.PI * 2 * 0.25, dt, 1.5); pal = pal.map(p => hueRot(p, a)); }
+  pal.forEach((p, j) => set4(96 + j, p[0], p[1], p[2], 1));
+  const nP = Math.max(1, Math.min(8, tel.segs || Math.round(v.segments))), active = tel.seg % 8, planets = [];
+  for (let k = 0; k < nP; k++) {
+    const orbit = (0.2 + k * 0.075) * (0.75 + v.size * 0.5);
+    VS.ang[k] += dt * (0.05 + 0.1 * v.evolve + 0.04 * v.drift) / (1 + k * 0.35) * (calm ? 0.5 : 1);
+    const a = VS.ang[k] + k * 2.399, depth = Math.sin(a);
+    VS.glow[k] += ((k === active && running ? 1 : 0) - VS.glow[k]) * (1 - Math.exp(-dt * 6));
+    const x = Math.cos(a) * orbit * 1.35 * Math.min(1.6, aspect), y = sunY + Math.sin(a) * orbit * 0.32;
+    const r = (0.022 + 0.01 * (k % 3) + v.size * 0.016) * (0.8 + 0.3 * (1 - depth) * 0.5);
+    const col = hueRot([0.85, 0.55, 0.4], k / nP * Math.PI * 2 + v.character * 2).map(q => q * 0.9 + 0.1);
+    const ring = v.resonance > 0.25 && (k % 2 === 0 || k === active) ? Math.min(1, v.resonance * 1.4) : 0;
+    planets.push({ p: [x, y, r, VS.glow[k] * (0.6 + out)], c: [...col, ring], depth });
+  }
+  planets.sort((a, b) => b.depth - a.depth);
+  for (let k = 0; k < 8; k++) { const P = planets[k]; set4(8 + k, ...(P ? P.p : [0,0,0,0])); set4(16 + k, ...(P ? P.c : [0,0,0,0])); }
+  const pl = 0.5 + v.particles, P = tel.parts;
+  for (let k = 0; k < 36; k++) {
+    if (!running || !P[k*6]) { set4(24 + k, 0, 0, 0, 0); set4(60 + k, 0, 0, 0, 0); continue; }
+    const ph = P[k*6+1], semis = P[k*6+3], bandY = (P[k*6+5] - 2.5) / 2.5;
+    let ang = Math.atan2(bandY * 0.9 + semis * 0.015, P[k*6+4] + 0.0001) + (hash(k) - 0.5) * 0.7;
+    const radius = 0.03 + Math.pow(ph, 1.5) * 0.95;
+    const size = Math.sin(Math.PI * ph) * Math.min(1.5, P[k*6+2] * 1.3 + 0.25) * pl;
+    set4(24 + k, Math.cos(ang) * radius * aspect * 0.62, sunY + Math.sin(ang) * radius * 0.62, Math.max(0, size), 0.25 + trip * 0.5 + out * 0.3);
+    const cc = partColour(semis); set4(60 + k, cc[0], cc[1], cc[2], 1);
+  }
+  set4(7, planets.length, 36, dreamy, zoom);
+}
+
+function pass(prog, target, tex, extra) {
+  gl.useProgram(prog);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null);
+  gl.viewport(0, 0, target ? target.w : cv.width, target ? target.h : cv.height);
+  const ul = gl.getUniformLocation(prog, 'U'); if (ul) gl.uniform4fv(ul, U);
+  (tex || []).forEach(([name, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(gl.getUniformLocation(prog, name), i); });
+  extra && extra();
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let lastSend = 0, lastModUi = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, VS.last ? (now - VS.last) / 1000 : 1 / 60); VS.last = now;
+  const routed = lfoTick(dt);
+  if ((routed || VS.wasRouted) && now - lastSend > 33) { lastSend = now; sendParams(); }
+  VS.wasRouted = routed;
+  if (now - lastModUi > 50) { lastModUi = now; controls.forEach(c => c.setMod && c.setMod(state.eff[c.id] ?? null)); }
+  if (!state.vis.anim) { if (!VS.drawnStatic) { VS.drawnStatic = true; drawOrbits(now / 1000); } else return; }
+  else { VS.drawnStatic = false; drawOrbits(now / 1000); }
+  if (!G || !G.tex.length) return;
+  fillUniforms(dt, cv.width / cv.height);
+  gl.bindVertexArray(G.vao);
+  const [sceneT, fa, fb, b0, b1] = G.tex; const prev = G.fi ? fb : fa, cur = G.fi ? fa : fb; G.fi ^= 1;
+  pass(G.scene, sceneT);
+  pass(G.feedback, cur, [['scene', sceneT], ['prev', prev]]);
+  pass(G.bright, b0, [['src', cur]]);
+  for (const rad of [1.0, 2.2]) {
+    pass(G.blur, b1, [['src', b0]], () => gl.uniform4f(gl.getUniformLocation(G.blur, 'dir'), 1, 0, rad, 0));
+    pass(G.blur, b0, [['src', b1]], () => gl.uniform4f(gl.getUniformLocation(G.blur, 'dir'), 0, 1, rad, 0));
+  }
+  pass(G.composite, null, [['scene', cur], ['bloom', b0]]);
+}
+
+// ---------------- LFO orbit scopes
+function drawOrbits(t) {
+  document.querySelectorAll('.lfo').forEach(w => {
+    const l = +w.dataset.lfo, cv = w.querySelector('canvas'); if (!cv) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), sz = Math.round(cv.clientWidth * dpr); if (!sz) return;
+    if (cv.width !== sz) { cv.width = sz; cv.height = sz; }
+    const g = cv.getContext('2d'), c = sz / 2, R = sz / 2, light = getComputedStyle($('unit')).getPropertyValue('--light').trim() || '#fff';
+    const shape = Math.round(state.v[lfoId(l, 3)]), active = state.v[lfoId(l, 5)] >= 0.5 && state.v[lfoId(l, 4)] !== 0, dim = active ? 1 : 0.45;
+    const wave = x => { const ph = x - Math.floor(x); switch (shape) { case 0: return Math.sin(2 * Math.PI * ph); case 1: return 1 - 4 * Math.abs(ph - 0.5); case 2: return 2 * ph - 1; case 3: return 1 - 2 * ph; case 4: return ph < 0.5 ? 1 : -1;
+      case 5: return [0.6, -0.4, 0.9, -0.8, 0.2, -0.1, 0.7, -0.6][Math.min(7, Math.floor(ph * 8))];
+      default: { const a = [0.2, 0.8, -0.3, -0.9, 0.4, 0.9, -0.5, 0.1, 0.2], i = Math.min(7, Math.floor(ph * 8)), f = ph * 8 - i; return a[i] + (a[i + 1] - a[i]) * 0.5 * (1 - Math.cos(Math.PI * f)); } } };
+    const orbit = x => { const a = -Math.PI / 2 + 2 * Math.PI * x, r = R * (0.58 + 0.24 * wave(x)); return [c + r * Math.cos(a), c + r * Math.sin(a)]; };
+    const circ = (x, y, r) => { g.beginPath(); g.arc(x, y, Math.max(0.01, r), 0, Math.PI * 2); };
+    g.clearRect(0, 0, sz, sz); g.globalAlpha = 1;
+    let gr = g.createRadialGradient(c, c, 0, c, c, R); gr.addColorStop(0, '#0d0f24'); gr.addColorStop(1, '#000'); circ(c, c, R); g.fillStyle = gr; g.fill();
+    gr = g.createLinearGradient(0, 0, 0, sz); gr.addColorStop(0, light); gr.addColorStop(0.6, 'transparent'); circ(c, c, R - 0.75 * dpr); g.strokeStyle = gr; g.lineWidth = dpr; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
+    for (let i = 0; i < 16; i++) { const h1 = (Math.sin(i * 12.9898) * 43758.5453) % 1, h2 = (Math.sin(i * 78.233) * 12345.678) % 1, a1 = Math.abs(h1), a2 = Math.abs(h2);
+      circ(c + (a1 * 2 - 1) * R * 0.8, c + (a2 * 2 - 1) * R * 0.8, (0.6 + a2 * 0.6) * dpr); g.fillStyle = `rgba(255,255,255,${((0.35 + 0.35 * Math.sin(t * (1 + a1 * 2) + i)) * dim).toFixed(3)})`; g.fill(); }
+    g.fillStyle = light; g.globalAlpha = 0.38 * dim;
+    for (let i = 0; i < 72; i++) { const [x, y] = orbit(i / 72); circ(x, y, 0.75 * dpr); g.fill(); }
+    g.globalAlpha = 1;
+    gr = g.createRadialGradient(c, c - R * 0.07, 0, c, c, R * 0.2); gr.addColorStop(0, light); gr.addColorStop(0.55, 'rgba(0,0,0,.6)'); gr.addColorStop(1, '#000'); circ(c, c, R * 0.18); g.fillStyle = gr; g.globalAlpha = 0.95; g.fill(); g.globalAlpha = 1;
+    g.save(); g.translate(c, c); g.rotate(-0.35); g.beginPath(); g.ellipse(0, 0, R * 0.3, R * 0.07, 0, 0, Math.PI * 2); g.strokeStyle = light; g.globalAlpha = 0.55 * dim; g.lineWidth = 0.8 * dpr; g.stroke(); g.restore(); g.globalAlpha = 1;
+    const ph = LFO.ph[l], val = LFO.val[l];
+    for (let k = 14; k >= 1; k--) { const [x, y] = orbit(ph - k * 0.011); circ(x, y, R * 0.05 * (1 - k / 16)); g.fillStyle = light; g.globalAlpha = 0.5 * (1 - k / 15) * dim; g.fill(); }
+    g.globalAlpha = 1;
+    const [mx, my] = orbit(ph), glow = 0.5 + 0.5 * (val + 1) / 2;
+    gr = g.createRadialGradient(mx, my, 0, mx, my, R * 0.2); gr.addColorStop(0, light); gr.addColorStop(1, 'transparent'); circ(mx, my, R * 0.2); g.fillStyle = gr; g.globalAlpha = 0.5 * glow * dim; g.fill();
+    circ(mx, my, R * (0.06 + 0.03 * glow)); g.fillStyle = '#fff'; g.globalAlpha = (0.6 + 0.4 * glow) * dim; g.fill(); g.globalAlpha = 1;
+  });
+}
+
+// ---------------- HUD
+const segsEl = $('segs'), chEl = $('chroma');
+chEl.innerHTML = '<i></i>'.repeat(12);
+setInterval(() => {
+  $('keyText').textContent = 'KEY  ' + (tel.has || state.v.key >= 1 ? `${NOTES[tel.root % 12]} ${tel.minor ? 'MINOR' : 'MAJOR'}` : (running ? 'LISTENING' : '—'));
+  const n = tel.segs || Math.round(state.v.segments);
+  if (segsEl.children.length !== n) segsEl.innerHTML = '<i></i>'.repeat(n);
+  [...segsEl.children].forEach((e, i) => e.classList.toggle('on', running && i === tel.seg));
+  const mx = Math.max(1e-6, ...tel.chroma);
+  [...chEl.children].forEach((e, i) => { e.style.height = (tel.chroma[i] / mx * 100) + '%'; e.classList.toggle('root', !!tel.has && i === tel.root); });
+  $('bpm').textContent = (state.v.segSync >= 0.5 ? 'SYNC ' : '') + Math.round(tel.bpm || 96) + ' BPM';
+}, 80);
+
+// ---------------- wiring
+$('tabs').innerHTML = TABS.map(([k, t]) => `<button class="tab" data-tab="${k}" style="--acc:var(${ACC[k]})">${t}</button>`).join('');
+$('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) { state.tab = b.dataset.tab; buildSection(); } };
+$('prev').onclick = () => loadPreset(state.preset - 1);
+$('next').onclick = () => loadPreset(state.preset + 1);
+$('presetName').onclick = () => openOverlay('presets');
+$('presetName').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') openOverlay('presets'); };
+$('gear').onclick = () => openOverlay('settings');
+$('save').onclick = () => openOverlay('save');
+$('animoff').hidden = state.vis.anim;
+$('start').onclick = e => { e.stopPropagation(); startAudio(); };
+$('power').onclick = () => running ? stopAudio() : startAudio();
+$('display').addEventListener('click', e => { if (e.target.id === 'start') return; state.expanded = !state.expanded; layout(); });
+$('source').onchange = () => { if ($('source').value === 'file' && !fileBuf) $('file').click(); else applySource(); };
+$('file').onchange = async () => { const f = $('file').files[0]; if (!f) return; if (!ctx) await startAudio(); fileBuf = await ctx.decodeAudioData(await f.arrayBuffer()); applySource(); };
+$('hud').hidden = !state.vis.hud;
+addEventListener('resize', layout);
+addEventListener('keydown', e => { if (e.key === 'Escape') closeOverlay(); });
+try { initGL(); } catch (e) { console.error(e); }
+buildMaster(); buildSection(); loadPreset(0); state.captureCount = 0;
+requestAnimationFrame(frame);
+window.__demo = { setParam, loadPreset, startAudio, openOverlay, closeOverlay, state, tel, layout, LFO, buildSection, importBank, makeBank, setTab: t => { state.tab = t; buildSection(); } };
+</script>
