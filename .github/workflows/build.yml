@@ -1,0 +1,86 @@
+# Vektur Interstellar → compile check (no signing, no secrets needed)
+#
+# Runs on every push to main (and from Actions → Build → Run workflow).
+# Builds the app + AUv3 for a generic iOS device with code signing turned off,
+# so compile errors show up before any App Store Connect setup. The signed
+# upload is the separate "TestFlight" workflow.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: DSP tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web parity and stress tests
+        run: |
+          set -o pipefail
+          Tests/run_tests.sh 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          if grep -q '^DIFF' "$RUNNER_TEMP/tests.log"; then echo "::error::Native DSP no longer matches the web engine (see DIFF lines above)"; exit 1; fi
+
+  compile:
+    name: Compile (iOS, unsigned)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require the iOS 27 SDK
+        run: tools/ci/check_sdk.sh
+
+      - name: Metal toolchain
+        run: |
+          if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then xcodebuild -downloadComponent MetalToolchain; fi
+          xcrun -sdk iphoneos metal --version
+
+      - name: Build (Release, no signing)
+        run: |
+          set -o pipefail
+          if xcodebuild build \
+            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep -E "error:|warning: .*(deprecated|will never be executed)|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/build.log" | tail -40 || true
+          else
+            status=$?
+            grep -E "error:|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/build.log" | head -60 || true
+            echo "::error::xcodebuild build failed with exit code $status. Full build.log is saved as an artifact."
+            exit "$status"
+          fi
+          app="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/VekturInterstellar.app"
+          test -d "$app/PlugIns/VekturInterstellarAU.appex" || { echo "::error::The AUv3 extension was not embedded in the app."; exit 1; }
+          echo "### Vektur Interstellar compiled (app + AUv3, unsigned)" >> "$GITHUB_STEP_SUMMARY"
+          du -sh "$app" | sed 's/^/Size: /' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Errors 1–10
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/build.log" 0 10
+      - name: Errors 11–20
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/build.log" 10 20
+      - name: Errors 21–30
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/build.log" 20 30
+
+      - name: Keep the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+          retention-days: 14
