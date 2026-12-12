@@ -12,7 +12,7 @@
 #
 # Repository secrets (Settings → Secrets and variables → Actions). Named for
 # this app only, so they can't be confused with another app's secrets:
-#   VEKTUR_INTERSTELLAR_ASC_KEY_ID       Key ID (10 characters)
+#   V_INTERSTELLAR_ASC_KEY_ID            Key ID (10 characters)
 #   VEKTUR_INTERSTELLAR_ASC_ISSUER_ID    Issuer ID (UUID above the keys list)
 #   VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY  whole AuthKey_<KeyID>.p8 text, BEGIN/END lines included
 #   VEKTUR_INTERSTELLAR_APPLE_TEAM_ID    10-character Team ID (Membership details)
@@ -64,7 +64,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      ASC_KEY_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_KEY_ID }}
+      ASC_KEY_ID: ${{ secrets.V_INTERSTELLAR_ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY }}
       APPLE_TEAM_ID: ${{ secrets.VEKTUR_INTERSTELLAR_APPLE_TEAM_ID }}
@@ -76,7 +76,8 @@ jobs:
       - name: Check secrets
         run: |
           missing=""
-          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${!v}" ] || missing="$missing VEKTUR_INTERSTELLAR_$v"; done
+          [ -n "$ASC_KEY_ID" ] || missing="$missing V_INTERSTELLAR_ASC_KEY_ID"
+          for v in ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${!v}" ] || missing="$missing VEKTUR_INTERSTELLAR_$v"; done
           if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing — see the top of .github/workflows/testflight.yml"; exit 1; fi
 
       - name: Require the iOS 27 SDK

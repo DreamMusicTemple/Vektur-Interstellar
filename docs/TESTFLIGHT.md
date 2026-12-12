@@ -23,7 +23,7 @@ New repository secret**. They are named for this app only, so they can't be mixe
 
 | Name | Value |
 |---|---|
-| `VEKTUR_INTERSTELLAR_ASC_KEY_ID` | Key ID of an App Store Connect API key with the **Admin** role (10 characters) |
+| `V_INTERSTELLAR_ASC_KEY_ID` | Key ID of an App Store Connect API key with the **Admin** role (10 characters) |
 | `VEKTUR_INTERSTELLAR_ASC_ISSUER_ID` | Issuer ID (UUID shown above the keys list) |
 | `VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY` | the whole `AuthKey_<KeyID>.p8` text, including the BEGIN/END lines |
 | `VEKTUR_INTERSTELLAR_APPLE_TEAM_ID` | your 10-character Team ID (developer.apple.com › Account › Membership details) |
