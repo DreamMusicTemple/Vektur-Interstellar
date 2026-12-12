@@ -10,13 +10,12 @@
 #   app     com.dreammusictemple.vekturinterstellar
 #   AUv3    com.dreammusictemple.vekturinterstellar.auv3   (type aufx, subtype vIst, manufacturer Dmtp)
 #
-# Repository secrets (Settings → Secrets and variables → Actions). The same
-# Admin App Store Connect API key as your other apps can be reused: paste the
-# same values under any one of these name sets (first one found wins):
-#   VEKTUR_INTERSTELLAR_ASC_KEY_ID      or ASC_KEY_ID      or APP_STORE_CONNECT_KEY_ID       Key ID (10 characters)
-#   VEKTUR_INTERSTELLAR_ASC_ISSUER_ID   or ASC_ISSUER_ID   or APP_STORE_CONNECT_ISSUER_ID    Issuer ID (UUID above the keys list)
-#   VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY or ASC_PRIVATE_KEY or APP_STORE_CONNECT_PRIVATE_KEY  whole AuthKey_<KeyID>.p8 text, BEGIN/END lines included
-#   VEKTUR_INTERSTELLAR_APPLE_TEAM_ID   or APPLE_TEAM_ID                                     10-character Team ID (Membership details)
+# Repository secrets (Settings → Secrets and variables → Actions). Named for
+# this app only, so they can't be confused with another app's secrets:
+#   VEKTUR_INTERSTELLAR_ASC_KEY_ID       Key ID (10 characters)
+#   VEKTUR_INTERSTELLAR_ASC_ISSUER_ID    Issuer ID (UUID above the keys list)
+#   VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY  whole AuthKey_<KeyID>.p8 text, BEGIN/END lines included
+#   VEKTUR_INTERSTELLAR_APPLE_TEAM_ID    10-character Team ID (Membership details)
 # The key needs the Admin role so Xcode can register the App IDs and create the
 # distribution certificate and profiles itself ("cloud-managed signing").
 #
@@ -65,10 +64,10 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      ASC_KEY_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_KEY_ID || secrets.ASC_KEY_ID || secrets.APP_STORE_CONNECT_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_ISSUER_ID || secrets.ASC_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID }}
-      ASC_PRIVATE_KEY: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY || secrets.ASC_PRIVATE_KEY || secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-      APPLE_TEAM_ID: ${{ secrets.VEKTUR_INTERSTELLAR_APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.VEKTUR_INTERSTELLAR_APPLE_TEAM_ID }}
       # Build numbers must rise with every upload; the run number does that.
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
@@ -77,7 +76,7 @@ jobs:
       - name: Check secrets
         run: |
           missing=""
-          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${!v}" ] || missing="$missing $v"; done
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${!v}" ] || missing="$missing VEKTUR_INTERSTELLAR_$v"; done
           if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing — see the top of .github/workflows/testflight.yml"; exit 1; fi
 
       - name: Require the iOS 27 SDK

@@ -16,21 +16,20 @@ Xcode 27 image — the same setup as Vektur VJ). You do the one-time setup below
 
 All of these are permanent after the first upload. No App Group is needed.
 
-## 1. API key and Team ID (reuse your existing ones)
+## 1. API key and Team ID
 
-The workflow accepts the **same Admin App Store Connect API key** you use for Vektur VJ. Add four repository
-secrets in **DreamMusicTemple/Vektur-Interstellar → Settings → Secrets and variables → Actions → New repository secret**:
+Add four repository secrets in **DreamMusicTemple/Vektur-Interstellar → Settings → Secrets and variables → Actions →
+New repository secret**. They are named for this app only, so they can't be mixed up with another app's secrets:
 
 | Name | Value |
 |---|---|
-| `ASC_KEY_ID` | the Key ID of your Admin API key (10 characters) |
-| `ASC_ISSUER_ID` | the Issuer ID (UUID shown above the keys list) |
-| `ASC_PRIVATE_KEY` | the whole `AuthKey_<KeyID>.p8` text, including the BEGIN/END lines |
-| `APPLE_TEAM_ID` | your 10-character Team ID (developer.apple.com › Account › Membership details) |
+| `VEKTUR_INTERSTELLAR_ASC_KEY_ID` | Key ID of an App Store Connect API key with the **Admin** role (10 characters) |
+| `VEKTUR_INTERSTELLAR_ASC_ISSUER_ID` | Issuer ID (UUID shown above the keys list) |
+| `VEKTUR_INTERSTELLAR_ASC_PRIVATE_KEY` | the whole `AuthKey_<KeyID>.p8` text, including the BEGIN/END lines |
+| `VEKTUR_INTERSTELLAR_APPLE_TEAM_ID` | your 10-character Team ID (developer.apple.com › Account › Membership details) |
 
-(If you'd rather keep a separate key per app, use the names `VEKTUR_INTERSTELLAR_ASC_KEY_ID` etc. instead — they win
-over the shared names.) GitHub secrets are per repository, so they must be added again here even though Vektur VJ
-already has them.
+The values can be the same key you use for your other apps, or a new key made just for this one
+(App Store Connect › Users and Access › Integrations › App Store Connect API › +, Access: Admin).
 
 ## 2. Create the app record
 
