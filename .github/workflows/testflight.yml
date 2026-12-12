@@ -98,6 +98,9 @@ jobs:
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
           echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
 
+      - name: Test the API key with Apple
+        run: python3 tools/ci/check_asc_key.py
+
       - name: Archive (Release)
         run: |
           set -o pipefail
