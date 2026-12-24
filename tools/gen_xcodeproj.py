@@ -32,7 +32,9 @@ core_hdr = walk('Core', {'.hpp', '.h'})
 ext_src = walk('Extension', {'.swift', '.mm', '.metal'})
 ext_hdr = walk('Extension', {'.h'})
 app_src = walk('HostApp', {'.swift'})
-files = core_src + core_hdr + ext_src + ext_hdr + app_src + walk('Extension', {'.jpg', '.png'}) + [
+unit_src = walk('XCTests/Unit', {'.swift'})
+ui_src = walk('XCTests/UI', {'.swift'})
+files = core_src + core_hdr + ext_src + ext_hdr + app_src + unit_src + ui_src + walk('Extension', {'.jpg', '.png'}) + [
     'Extension/Info.plist', 'Extension/PrivacyInfo.xcprivacy', 'HostApp/Info.plist', 'HostApp/PrivacyInfo.xcprivacy', 'HostApp/Assets.xcassets']
 
 objs = []
@@ -44,6 +46,9 @@ for f in files:
 
 APP_PRODUCT, EXT_PRODUCT = uid('product', 'app'), uid('product', 'appex')
 add(f'\t\t{APP_PRODUCT} /* VekturInterstellar.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VekturInterstellar.app; sourceTree = BUILT_PRODUCTS_DIR; }};')
+UNIT_PRODUCT, UI_PRODUCT = uid('product', 'unit'), uid('product', 'ui')
+add(f'\t\t{UNIT_PRODUCT} /* VekturInterstellarTests.xctest */ = {{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VekturInterstellarTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};')
+add(f'\t\t{UI_PRODUCT} /* VekturInterstellarUITests.xctest */ = {{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VekturInterstellarUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};')
 add(f'\t\t{EXT_PRODUCT} /* VekturInterstellarAU.appex */ = {{isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VekturInterstellarAU.appex; sourceTree = BUILT_PRODUCTS_DIR; }};')
 
 def build_files(target, paths):
@@ -58,6 +63,9 @@ ext_images = walk('Extension', {'.jpg', '.png'})
 ext_res = build_files('extres', ['Extension/PrivacyInfo.xcprivacy'] + ext_images)
 app_sources = build_files('app', app_src)
 app_res = build_files('appres', ['HostApp/Assets.xcassets', 'HostApp/PrivacyInfo.xcprivacy'])
+# Unit tests compile the extension's Swift + Objective-C++ + C++ sources (not the Metal shaders) so the AU runs in-process.
+unit_sources = build_files('unit', unit_src + [f for f in ext_src if not f.endswith('.metal')] + core_src)
+ui_sources = build_files('ui', ui_src)
 EMBED_BF = uid('bf', 'embed')
 add(f'\t\t{EMBED_BF} /* VekturInterstellarAU.appex in Embed Foundation Extensions */ = {{isa = PBXBuildFile; fileRef = {EXT_PRODUCT}; settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }}; }};')
 
@@ -78,7 +86,7 @@ for g, kids in groups.items():
     ch = ', '.join((uid('group', k[1]) if k[0] == 'g' else fref[k[1]]) for k in items)
     add(f'\t\t{uid("group", g)} /* {os.path.basename(g)} */ = {{isa = PBXGroup; children = ({ch}, ); path = "{os.path.basename(g)}"; sourceTree = "<group>"; }};')
 add(f'\t\t{MAIN} = {{isa = PBXGroup; children = ({", ".join(uid("group", g) for g in top)}, {PRODUCTS}, ); sourceTree = "<group>"; }};')
-add(f'\t\t{PRODUCTS} /* Products */ = {{isa = PBXGroup; children = ({APP_PRODUCT}, {EXT_PRODUCT}, ); name = Products; sourceTree = "<group>"; }};')
+add(f'\t\t{PRODUCTS} /* Products */ = {{isa = PBXGroup; children = ({APP_PRODUCT}, {EXT_PRODUCT}, {UNIT_PRODUCT}, {UI_PRODUCT}, ); name = Products; sourceTree = "<group>"; }};')
 
 def phase(isa, name, ids, extra=''):
     p = uid('phase', name)
@@ -90,12 +98,20 @@ ext_phases = [phase('PBXSourcesBuildPhase', 'ExtSources', ext_sources), phase('P
 embed = phase('PBXCopyFilesBuildPhase', 'Embed Foundation Extensions', [EMBED_BF], 'dstPath = ""; dstSubfolderSpec = 13; name = "Embed Foundation Extensions"; ')
 app_phases = [phase('PBXSourcesBuildPhase', 'AppSources', app_sources), phase('PBXFrameworksBuildPhase', 'AppFrameworks', []),
               phase('PBXResourcesBuildPhase', 'AppResources', app_res), embed]
+unit_phases = [phase('PBXSourcesBuildPhase', 'UnitSources', unit_sources), phase('PBXFrameworksBuildPhase', 'UnitFrameworks', []),
+               phase('PBXResourcesBuildPhase', 'UnitResources', [])]
+ui_phases = [phase('PBXSourcesBuildPhase', 'UISources', ui_sources), phase('PBXFrameworksBuildPhase', 'UIFrameworks', []),
+             phase('PBXResourcesBuildPhase', 'UIResources', [])]
 
 PROJECT = uid('project')
 APP_T, EXT_T = uid('target', 'app'), uid('target', 'ext')
 PROXY, DEP = uid('proxy'), uid('dep')
 add(f'\t\t{PROXY} /* PBXContainerItemProxy */ = {{isa = PBXContainerItemProxy; containerPortal = {PROJECT}; proxyType = 1; remoteGlobalIDString = {EXT_T}; remoteInfo = VekturInterstellarAU; }};')
 add(f'\t\t{DEP} /* PBXTargetDependency */ = {{isa = PBXTargetDependency; target = {EXT_T}; targetProxy = {PROXY}; }};')
+UNIT_T, UI_T = uid('target', 'unit'), uid('target', 'ui')
+UI_PROXY, UI_DEP = uid('proxy', 'ui'), uid('dep', 'ui')
+add(f'\t\t{UI_PROXY} /* PBXContainerItemProxy */ = {{isa = PBXContainerItemProxy; containerPortal = {PROJECT}; proxyType = 1; remoteGlobalIDString = {APP_T}; remoteInfo = VekturInterstellar; }};')
+add(f'\t\t{UI_DEP} /* PBXTargetDependency */ = {{isa = PBXTargetDependency; target = {APP_T}; targetProxy = {UI_PROXY}; }};')
 
 def settings(d):
     out = []
@@ -129,6 +145,15 @@ ext_set = {'PRODUCT_NAME': 'VekturInterstellarAU', 'PRODUCT_BUNDLE_IDENTIFIER': 
            'LD_RUNPATH_SEARCH_PATHS': ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks'],
            'OTHER_CPLUSPLUSFLAGS': ['$(inherited)', '-ffp-contract=off']}
 
+unit_set = {'PRODUCT_NAME': 'VekturInterstellarTests', 'PRODUCT_BUNDLE_IDENTIFIER': APP_ID + '.tests', 'GENERATE_INFOPLIST_FILE': 'YES',
+            'SWIFT_OBJC_BRIDGING_HEADER': 'Extension/VekturInterstellarAU-Bridging-Header.h',
+            'HEADER_SEARCH_PATHS': ['$(inherited)', '$(SRCROOT)/Core', '$(SRCROOT)/Extension/Bridge'],
+            'OTHER_CPLUSPLUSFLAGS': ['$(inherited)', '-ffp-contract=off'],
+            'LD_RUNPATH_SEARCH_PATHS': ['$(inherited)', '@executable_path/Frameworks', '@loader_path/Frameworks']}
+ui_set = {'PRODUCT_NAME': 'VekturInterstellarUITests', 'PRODUCT_BUNDLE_IDENTIFIER': APP_ID + '.uitests', 'GENERATE_INFOPLIST_FILE': 'YES',
+          'TEST_TARGET_NAME': 'VekturInterstellar',
+          'LD_RUNPATH_SEARCH_PATHS': ['$(inherited)', '@executable_path/Frameworks', '@loader_path/Frameworks']}
+
 def config_list(name, debug, release):
     d, r, l = uid('cfg', name, 'd'), uid('cfg', name, 'r'), uid('cfglist', name)
     add(f'\t\t{d} /* Debug */ = {{isa = XCBuildConfiguration; buildSettings = {{ {settings(debug)} }}; name = Debug; }};')
@@ -139,10 +164,14 @@ def config_list(name, debug, release):
 proj_cfg = config_list('project', debug_proj, release_proj)
 app_cfg = config_list('app', app_set, app_set)
 ext_cfg = config_list('ext', ext_set, ext_set)
+unit_cfg = config_list('unit', unit_set, unit_set)
+ui_cfg = config_list('ui', ui_set, ui_set)
 
 add(f'\t\t{APP_T} /* VekturInterstellar */ = {{isa = PBXNativeTarget; buildConfigurationList = {app_cfg}; buildPhases = ({", ".join(app_phases)}, ); buildRules = ( ); dependencies = ({DEP}, ); name = VekturInterstellar; productName = VekturInterstellar; productReference = {APP_PRODUCT}; productType = "com.apple.product-type.application"; }};')
 add(f'\t\t{EXT_T} /* VekturInterstellarAU */ = {{isa = PBXNativeTarget; buildConfigurationList = {ext_cfg}; buildPhases = ({", ".join(ext_phases)}, ); buildRules = ( ); dependencies = ( ); name = VekturInterstellarAU; productName = VekturInterstellarAU; productReference = {EXT_PRODUCT}; productType = "com.apple.product-type.app-extension"; }};')
-add(f'\t\t{PROJECT} /* Project object */ = {{isa = PBXProject; attributes = {{BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; ORGANIZATIONNAME = "Dream Music Temple"; TargetAttributes = {{ {APP_T} = {{CreatedOnToolsVersion = 26.0; }}; {EXT_T} = {{CreatedOnToolsVersion = 26.0; }}; }}; }}; buildConfigurationList = {proj_cfg}; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = {MAIN}; productRefGroup = {PRODUCTS}; projectDirPath = ""; projectRoot = ""; targets = ({APP_T}, {EXT_T}, ); }};')
+add(f'\t\t{UNIT_T} /* VekturInterstellarTests */ = {{isa = PBXNativeTarget; buildConfigurationList = {unit_cfg}; buildPhases = ({", ".join(unit_phases)}, ); buildRules = ( ); dependencies = ( ); name = VekturInterstellarTests; productName = VekturInterstellarTests; productReference = {UNIT_PRODUCT}; productType = "com.apple.product-type.bundle.unit-test"; }};')
+add(f'\t\t{UI_T} /* VekturInterstellarUITests */ = {{isa = PBXNativeTarget; buildConfigurationList = {ui_cfg}; buildPhases = ({", ".join(ui_phases)}, ); buildRules = ( ); dependencies = ({UI_DEP}, ); name = VekturInterstellarUITests; productName = VekturInterstellarUITests; productReference = {UI_PRODUCT}; productType = "com.apple.product-type.bundle.ui-testing"; }};')
+add(f'\t\t{PROJECT} /* Project object */ = {{isa = PBXProject; attributes = {{BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; ORGANIZATIONNAME = "Dream Music Temple"; TargetAttributes = {{ {APP_T} = {{CreatedOnToolsVersion = 26.0; }}; {EXT_T} = {{CreatedOnToolsVersion = 26.0; }}; {UNIT_T} = {{CreatedOnToolsVersion = 26.0; }}; {UI_T} = {{CreatedOnToolsVersion = 26.0; TestTargetID = {APP_T}; }}; }}; }}; buildConfigurationList = {proj_cfg}; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = {MAIN}; productRefGroup = {PRODUCTS}; projectDirPath = ""; projectRoot = ""; targets = ({APP_T}, {EXT_T}, {UNIT_T}, {UI_T}, ); }};')
 
 text = '// !$*UTF8*$!\n{\n\tarchiveVersion = 1;\n\tclasses = {\n\t};\n\tobjectVersion = 56;\n\tobjects = {\n' + '\n'.join(objs) + f'\n\t}};\n\trootObject = {PROJECT} /* Project object */;\n}}\n'
 proj = os.path.join(ROOT, 'VekturInterstellar.xcodeproj')
@@ -158,6 +187,16 @@ scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
+   <TestAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv = "YES">
+      <Testables>
+         <TestableReference skipped = "NO" parallelizable = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "{UNIT_T}" BuildableName = "VekturInterstellarTests.xctest" BlueprintName = "VekturInterstellarTests" ReferencedContainer = "container:VekturInterstellar.xcodeproj"></BuildableReference>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "{UI_T}" BuildableName = "VekturInterstellarUITests.xctest" BlueprintName = "VekturInterstellarUITests" ReferencedContainer = "container:VekturInterstellar.xcodeproj"></BuildableReference>
+         </TestableReference>
+      </Testables>
+   </TestAction>
    <LaunchAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle = "0" useCustomWorkingDirectory = "NO" ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" allowLocationSimulation = "YES">
       <BuildableProductRunnable runnableDebuggingMode = "0">
          <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "{APP_T}" BuildableName = "VekturInterstellar.app" BlueprintName = "VekturInterstellar" ReferencedContainer = "container:VekturInterstellar.xcodeproj"></BuildableReference>

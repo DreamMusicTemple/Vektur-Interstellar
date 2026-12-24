@@ -66,6 +66,21 @@ jobs:
           echo "### Vektur Interstellar compiled (app + AUv3, unsigned)" >> "$GITHUB_STEP_SUMMARY"
           du -sh "$app" | sed 's/^/Size: /' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Compiler warnings
+        if: success()
+        run: python3 tools/ci/build_warnings.py "$RUNNER_TEMP/build.log" "Compiler warning" 0 10
+
+      - name: Static analyzer (Clang + Swift)
+        if: success()
+        run: |
+          xcodebuild analyze \
+            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-analyze" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > "$RUNNER_TEMP/analyze.log" 2>&1 || true
+          grep -E "ANALYZE (SUCCEEDED|FAILED)" "$RUNNER_TEMP/analyze.log" || true
+          python3 tools/ci/build_warnings.py "$RUNNER_TEMP/analyze.log" "Analyzer" 0 10
+
       - name: Errors 1–10
         if: failure()
         run: python3 tools/ci/annotate.py "$RUNNER_TEMP/build.log" 0 10
@@ -81,6 +96,76 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log-${{ github.run_number }}
-          path: ${{ runner.temp }}/build.log
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/analyze.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  simulator:
+    name: Simulator tests (iPhone + iPad)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Metal toolchain
+        run: |
+          if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then xcodebuild -downloadComponent MetalToolchain; fi
+
+      - name: Pick simulators
+        run: |
+          python3 tools/ci/pick_simulators.py | tee -a "$GITHUB_ENV"
+
+      - name: Build for testing (Release, as shipped)
+        run: |
+          set -o pipefail
+          if ! xcodebuild build-for-testing \
+            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
+            -destination "id=$IPHONE_ID" -destination "id=$IPAD_ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            > "$RUNNER_TEMP/build-tests.log" 2>&1; then
+            grep -E "error:" "$RUNNER_TEMP/build-tests.log" | head -40
+            exit 1
+          fi
+          grep -E "TEST BUILD SUCCEEDED" "$RUNNER_TEMP/build-tests.log" || true
+
+      - name: Build errors
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/build-tests.log" 0 10
+
+      - name: Test on iPhone
+        id: iphone
+        continue-on-error: true
+        run: |
+          xcodebuild test-without-building \
+            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
+            -destination "id=$IPHONE_ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" > "$RUNNER_TEMP/test-iphone.log" 2>&1 || true
+          python3 tools/ci/test_report.py "$IPHONE_NAME" "$RUNNER_TEMP/test-iphone.log" "$RUNNER_TEMP/iphone.xcresult"
+
+      - name: Test on iPad
+        id: ipad
+        continue-on-error: true
+        run: |
+          xcodebuild test-without-building \
+            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
+            -destination "id=$IPAD_ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" > "$RUNNER_TEMP/test-ipad.log" 2>&1 || true
+          python3 tools/ci/test_report.py "$IPAD_NAME" "$RUNNER_TEMP/test-ipad.log" "$RUNNER_TEMP/ipad.xcresult"
+
+      - name: Result
+        run: |
+          echo "iPhone: ${{ steps.iphone.outcome }}  iPad: ${{ steps.ipad.outcome }}"
+          [ "${{ steps.iphone.outcome }}" = success ] && [ "${{ steps.ipad.outcome }}" = success ]
+
+      - name: Keep test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-tests-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/*.xcresult
+            ${{ runner.temp }}/test-*.log
+            ${{ runner.temp }}/build-tests.log
           if-no-files-found: ignore
           retention-days: 14

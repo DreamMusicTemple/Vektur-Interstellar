@@ -7,6 +7,16 @@
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
+   <TestAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv = "YES">
+      <Testables>
+         <TestableReference skipped = "NO" parallelizable = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "E2AEFD8886D4A5472E538947" BuildableName = "VekturInterstellarTests.xctest" BlueprintName = "VekturInterstellarTests" ReferencedContainer = "container:VekturInterstellar.xcodeproj"></BuildableReference>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "D3AAA5BE6178DE66D6240ABA" BuildableName = "VekturInterstellarUITests.xctest" BlueprintName = "VekturInterstellarUITests" ReferencedContainer = "container:VekturInterstellar.xcodeproj"></BuildableReference>
+         </TestableReference>
+      </Testables>
+   </TestAction>
    <LaunchAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle = "0" useCustomWorkingDirectory = "NO" ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" allowLocationSimulation = "YES">
       <BuildableProductRunnable runnableDebuggingMode = "0">
          <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "ACC9652797AB670E77D9DAEA" BuildableName = "VekturInterstellar.app" BlueprintName = "VekturInterstellar" ReferencedContainer = "container:VekturInterstellar.xcodeproj"></BuildableReference>
