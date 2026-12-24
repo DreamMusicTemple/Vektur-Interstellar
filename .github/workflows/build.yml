@@ -113,9 +113,13 @@ jobs:
         run: |
           if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then xcodebuild -downloadComponent MetalToolchain; fi
 
-      - name: Pick simulators
+      - name: Pick and boot simulators
         run: |
           python3 tools/ci/pick_simulators.py | tee -a "$GITHUB_ENV"
+          source <(python3 tools/ci/pick_simulators.py | sed 's/^/export /; s/=\(.*\)$/="\1"/')
+          # Booting first avoids "test runner never finished bootstrapping" on a cold simulator.
+          for id in "$IPHONE_ID" "$IPAD_ID"; do xcrun simctl boot "$id" 2>/dev/null || true; done
+          for id in "$IPHONE_ID" "$IPAD_ID"; do xcrun simctl bootstatus "$id" -b > /dev/null; done
 
       - name: Build for testing (Release, as shipped)
         run: |
@@ -137,20 +141,40 @@ jobs:
         id: iphone
         continue-on-error: true
         run: |
-          xcodebuild test-without-building \
-            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
-            -destination "id=$IPHONE_ID" -derivedDataPath "$RUNNER_TEMP/dd" \
-            -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" > "$RUNNER_TEMP/test-iphone.log" 2>&1 || true
+          run_tests() {
+            rm -rf "$RUNNER_TEMP/iphone.xcresult"
+            xcodebuild test-without-building \
+              -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
+              -destination "id=$IPHONE_ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+              -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" > "$RUNNER_TEMP/test-iphone.log" 2>&1 || true
+          }
+          run_tests
+          # A test runner that crashes while starting is a simulator problem, not a test result: try once more.
+          if grep -q "never finished bootstrapping\|Early unexpected exit" "$RUNNER_TEMP/test-iphone.log"; then
+            echo "::notice::Test runner failed to start on $IPHONE_NAME; retrying once"
+            xcrun simctl shutdown "$IPHONE_ID" || true; xcrun simctl boot "$IPHONE_ID"; xcrun simctl bootstatus "$IPHONE_ID" -b > /dev/null
+            run_tests
+          fi
           python3 tools/ci/test_report.py "$IPHONE_NAME" "$RUNNER_TEMP/test-iphone.log" "$RUNNER_TEMP/iphone.xcresult"
 
       - name: Test on iPad
         id: ipad
         continue-on-error: true
         run: |
-          xcodebuild test-without-building \
-            -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
-            -destination "id=$IPAD_ID" -derivedDataPath "$RUNNER_TEMP/dd" \
-            -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" > "$RUNNER_TEMP/test-ipad.log" 2>&1 || true
+          run_tests() {
+            rm -rf "$RUNNER_TEMP/ipad.xcresult"
+            xcodebuild test-without-building \
+              -project VekturInterstellar.xcodeproj -scheme VekturInterstellar -configuration Release \
+              -destination "id=$IPAD_ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+              -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" > "$RUNNER_TEMP/test-ipad.log" 2>&1 || true
+          }
+          run_tests
+          # A test runner that crashes while starting is a simulator problem, not a test result: try once more.
+          if grep -q "never finished bootstrapping\|Early unexpected exit" "$RUNNER_TEMP/test-ipad.log"; then
+            echo "::notice::Test runner failed to start on $IPAD_NAME; retrying once"
+            xcrun simctl shutdown "$IPAD_ID" || true; xcrun simctl boot "$IPAD_ID"; xcrun simctl bootstatus "$IPAD_ID" -b > /dev/null
+            run_tests
+          fi
           python3 tools/ci/test_report.py "$IPAD_NAME" "$RUNNER_TEMP/test-ipad.log" "$RUNNER_TEMP/ipad.xcresult"
 
       - name: Result

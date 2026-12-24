@@ -18,7 +18,7 @@ struct CosmosView: UIViewRepresentable {
         view.backgroundColor = .black
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         view.enableSetNeedsDisplay = false
-        view.preferredFramesPerSecond = model.visuals.fps
+        view.preferredFramesPerSecond = model.effectiveFPS
         view.isAccessibilityElement = false
         if let renderer = CosmosRenderer(view: view) {
             renderer.inputs = { [weak model] in model?.cosmosInputs() ?? CosmosInputs() }
@@ -30,7 +30,7 @@ struct CosmosView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
-        view.preferredFramesPerSecond = model.visuals.fps
+        view.preferredFramesPerSecond = model.effectiveFPS
         view.isPaused = !active || context.coordinator.renderer == nil
     }
 
@@ -49,7 +49,7 @@ extension PanelModel {
         i.size = value(.size); i.decay = value(.decay); i.space = value(.space); i.shimmer = value(.shimmer)
         i.width = value(.width); i.character = value(.character)
         i.revFreeze = value(.revFreeze) >= 0.5; i.freeze = value(.freeze) >= 0.5
-        i.intensity = Float(visuals.intensity); i.calm = visuals.calm; i.highQuality = visuals.highQuality
+        i.intensity = Float(visuals.intensity); i.calm = visuals.calm; i.highQuality = effectiveHighQuality
         i.snapshot = audioUnit.visualSnapshot()
         return i
     }

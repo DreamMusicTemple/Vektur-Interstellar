@@ -12,13 +12,19 @@ final class AppLaunchUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    /// Scrolls the list until the element exists (List rows load lazily).
-    @discardableResult
-    private func find(_ app: XCUIApplication, _ label: String, swipes: Int = 6) -> XCUIElement {
-        let e = element(app, label)
-        var n = 0
-        while !e.exists && n < swipes { app.swipeUp(); n += 1 }
-        return e
+    /// Walks down the list in short drags without momentum (a swipe can fling past rows, and List rows
+    /// exist only while on screen), noting which labels appear. Returns the labels found.
+    private func scan(_ app: XCUIApplication, for labels: [String], maxDrags: Int = 20) -> Set<String> {
+        var found = Set<String>()
+        let area = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.windows.firstMatch
+        for _ in 0...maxDrags {
+            for l in labels where !found.contains(l) && element(app, l).exists { found.insert(l) }
+            if found.count == labels.count { break }
+            let from = area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let to = area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.40))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        return found
     }
 
     @MainActor
@@ -29,10 +35,10 @@ final class AppLaunchUITests: XCTestCase {
         XCTAssertTrue(element(app, "Spectral particle ambient effect · AUv3").exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Launch"; shot.lifetime = .keepAlways; add(shot)
 
-        for label in ["Website", "Privacy Policy", "DMTcymatics@humanoid.net", "Vektur Vortex", "Vektur Drum",
-                      "Vektur Modular", "Vektur VJ", "All Vektur apps"] {
-            XCTAssertTrue(find(app, label).exists, "\(label) not found")
-        }
+        let labels = ["DMTcymatics@humanoid.net", "Website", "Privacy Policy", "Vektur Vortex", "Vektur Drum",
+                      "Vektur Modular", "Vektur VJ", "All Vektur apps"]
+        let found = scan(app, for: labels)
+        XCTAssertEqual(found, Set(labels), "not found: \(Set(labels).subtracting(found).sorted())")
         let bottom = XCTAttachment(screenshot: app.screenshot()); bottom.name = "Links"; bottom.lifetime = .keepAlways; add(bottom)
         // The app must not ask for any permission on launch (no microphone, camera, etc.).
         XCTAssertFalse(app.alerts.firstMatch.exists, "an alert appeared on launch")
@@ -46,7 +52,8 @@ final class AppLaunchUITests: XCTestCase {
         app.launch()
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.staticTexts["VEKTUR INTERSTELLAR"].waitForExistence(timeout: 15))
-        XCTAssertTrue(find(app, "Privacy Policy", swipes: 12).exists, "Privacy Policy unreachable with accessibility text sizes in landscape")
+        XCTAssertEqual(scan(app, for: ["Privacy Policy", "All Vektur apps"], maxDrags: 40).count, 2,
+                       "links unreachable with accessibility text sizes in landscape")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Landscape AX-XL"; shot.lifetime = .keepAlways; add(shot)
         XCUIDevice.shared.orientation = .portrait
         report("large accessibility text in landscape: all content reachable")

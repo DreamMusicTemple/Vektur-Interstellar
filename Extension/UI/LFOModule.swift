@@ -116,7 +116,7 @@ struct LFOOrbitScope: View {
     let light: Color
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !model.visuals.enabled || !model.isVisible)) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !model.visualsActive)) { tl in
             Canvas { ctx, sz in
                 let t = tl.date.timeIntervalSinceReferenceDate
                 let lfo = model.lfoLive(index)

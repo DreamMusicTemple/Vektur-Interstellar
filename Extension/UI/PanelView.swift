@@ -97,7 +97,7 @@ private struct DisplayWindow: View {
     var body: some View {
         ZStack {
             InsetWell(corner: 10)
-            CosmosView(model: model, active: model.visuals.enabled && model.isVisible)
+            CosmosView(model: model, active: model.visualsActive)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .padding(3)
             if !model.visuals.enabled {

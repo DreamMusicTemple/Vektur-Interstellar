@@ -164,6 +164,7 @@ private struct VisualSettingsView: View {
                     Text("30 fps").tag(30); Text("60 fps").tag(60); Text("120 fps").tag(120)
                 }
                 .pickerStyle(.segmented)
+                GuideText("To save battery the display runs at 30 fps in standard quality while Low Power Mode is on or the device is hot, and it stops while the plug-in window is closed or your music app is in the background. The sound is never affected.")
             }
             Card(title: "Psychedelic intensity", accent: Theme.magenta) {
                 Slider(value: $settings.intensity, in: 0...1.5).tint(Theme.magenta)

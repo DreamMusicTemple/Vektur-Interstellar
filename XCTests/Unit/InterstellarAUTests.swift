@@ -14,6 +14,20 @@ private let componentDescription = AudioComponentDescription(
 
 private func report(_ s: String) { print("VI-RESULT \(s)") }
 
+/// CPU time of the calling thread in microseconds. Unlike wall-clock time it ignores moments when the
+/// (shared, virtual) test machine runs something else, so it shows what the render itself costs.
+private func threadCPUus() -> Double {
+    var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)
+    return Double(t.tv_sec) * 1e6 + Double(t.tv_nsec) / 1e3
+}
+
+/// Spins the run loop until `condition` holds or `timeout` passes (for state iOS updates asynchronously).
+private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    while !condition() && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+    return condition()
+}
+
 /// Drives an InterstellarAudioUnit like a host does: set formats, allocate, then call the render block
 /// with a pull-input block that supplies a deterministic test signal.
 private final class Harness {
@@ -67,8 +81,17 @@ private final class Harness {
         return Float(v * env / 2.6) * inputGain
     }
 
-    struct Stats { var peak: Float = 0; var sumSq: Double = 0; var count = 0; var finite = true; var worstCallbackUs: Double = 0; var totalUs: Double = 0
-        var rms: Float { count > 0 ? Float((sumSq / Double(count)).squareRoot()) : 0 } }
+    struct Stats {
+        var peak: Float = 0; var sumSq: Double = 0; var count = 0; var finite = true
+        var totalUs: Double = 0                 // thread CPU time of all callbacks
+        var callbackUs: [Double] = []           // thread CPU time per callback (measured part)
+        var rms: Float { count > 0 ? Float((sumSq / Double(count)).squareRoot()) : 0 }
+        var worstCallbackUs: Double { callbackUs.max() ?? 0 }
+        func percentile(_ p: Double) -> Double {
+            guard !callbackUs.isEmpty else { return 0 }
+            let sorted = callbackUs.sorted(); return sorted[min(sorted.count - 1, Int(Double(sorted.count) * p))]
+        }
+    }
 
     /// Renders `seconds` of audio in blocks of `frames` (or random sizes up to maxFrames when `frames` is nil).
     @discardableResult
@@ -107,13 +130,13 @@ private final class Harness {
             var ts = AudioTimeStamp()
             ts.mSampleTime = sampleTime
             ts.mFlags = .sampleTimeValid
-            let t0 = DispatchTime.now().uptimeNanoseconds
+            let t0 = threadCPUus()
             let status = renderBlock(&flags, &ts, count, 0, outABL.unsafeMutablePointer, nil, pull)
-            let us = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1000
+            let us = threadCPUus() - t0
             if status != noErr { return (stats, status) }
             stats.totalUs += us
             if done >= skip {
-                stats.worstCallbackUs = max(stats.worstCallbackUs, us)
+                stats.callbackUs.append(us)
                 for c in 0..<outChannels {
                     let p = outABL[c].mData!.assumingMemoryBound(to: Float.self)
                     for i in 0..<Int(count) {
@@ -338,6 +361,9 @@ final class InterstellarAUTests: XCTestCase {
         XCTAssertEqual(au.parameter(.decay)?.value, before)
         if imported == 0 { throw XCTSkip("User preset storage is not available to unhosted tests on this simulator") }
         XCTAssertEqual(imported, 2)
+        // iOS updates userPresets asynchronously; the panel's list must follow it (key-value observing).
+        XCTAssertTrue(waitUntil(5) { model.userPresets.contains { $0.name == "CI Import First Light" } },
+                      "imported presets did not appear in the panel's list; userPresets: \(au.userPresets.map(\.name))")
         let saved = try XCTUnwrap(au.userPresets.first { $0.name == "CI Import First Light" })
         au.currentPreset = saved
         XCTAssertEqual(au.currentPreset?.name, "CI Import First Light")
@@ -350,17 +376,19 @@ final class InterstellarAUTests: XCTestCase {
     func testRenderCostPerPreset() throws {
         // Real-time budget: a 128-frame block at 48 kHz must finish within 2.67 ms. Report the cost on this machine.
         let h = try Harness(sampleRate: 48_000, maxFrames: 128)
-        var worstPreset = "", worstMax = 0.0, sumCPU = 0.0
+        var worstPreset = "", worstMax = 0.0, worstP999 = 0.0, sumCPU = 0.0
         for preset in h.au.factoryPresets ?? [] {
             h.au.currentPreset = preset
             let s = h.render(seconds: 3, frames: 128, measureFrom: 0.5).0
             let cpu = s.totalUs / (3 * 1_000_000) * 100
             sumCPU += cpu
+            worstP999 = max(worstP999, s.percentile(0.999))
             if s.worstCallbackUs > worstMax { worstMax = s.worstCallbackUs; worstPreset = preset.name }
         }
         let deadline = 128.0 / 48_000 * 1_000_000
-        report(String(format: "render cost (simulator): mean %.1f%% of real time, worst block %.0f us = %.0f%% of the %.0f us deadline (%@)",
-                      sumCPU / 24, worstMax, worstMax / deadline * 100, deadline, worstPreset))
+        report(String(format: "render cost (simulator, CPU time, 48 kHz / 128): mean %.1f%% of real time; slowest 0.1%% of blocks %.0f us = %.0f%% of the %.0f us deadline; single worst %.0f us (%@)",
+                      sumCPU / 24, worstP999, worstP999 / deadline * 100, deadline, worstMax, worstPreset))
+        XCTAssertLessThan(worstP999, deadline * 0.6, "the slowest blocks come too close to the real-time deadline")
         XCTAssertLessThan(sumCPU / 24, 50, "average render cost is too high for real time")
     }
 
@@ -369,7 +397,7 @@ final class InterstellarAUTests: XCTestCase {
         h.au.currentPreset = h.au.factoryPresets?.first { $0.name == "Light Years" } ?? h.au.factoryPresets?.first
         h.render(seconds: 1, frames: 256)
         let options = XCTMeasureOptions(); options.iterationCount = 5
-        measure(metrics: [XCTClockMetric(), XCTCPUMetric(limitingToCurrentThread: true), XCTMemoryMetric()], options: options) {
+        measure(metrics: [XCTClockMetric(), XCTMemoryMetric()], options: options) {
             h.render(seconds: 10, frames: 256)
         }
     }

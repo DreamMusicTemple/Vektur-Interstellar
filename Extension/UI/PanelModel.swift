@@ -106,6 +106,24 @@ final class PanelModel {
     var captureFlash = false
     /// False while the plug-in window is closed or hidden: timers, the space display and LFO orbits all stop.
     private(set) var isVisible = true
+    /// True while the host app is in the background (its window can stay "visible" to us then).
+    private(set) var hostInBackground = false
+    /// True in Low Power Mode or when the device is hot: the display drops to 30 fps and standard quality.
+    private(set) var powerLimited = PanelModel.isPowerLimited()
+    @ObservationIgnored private var systemObservers: [NSObjectProtocol] = []
+    /// iOS updates `userPresets` a moment after a save, import or delete, so the list follows it by key-value observing.
+    @ObservationIgnored private var userPresetsObservation: NSKeyValueObservation?
+
+    /// Whether the space display, LFO orbits and readouts should be running.
+    var visualsActive: Bool { visuals.enabled && isVisible && !hostInBackground }
+    /// The frame rate the display actually uses.
+    var effectiveFPS: Int { powerLimited ? min(visuals.fps, 30) : visuals.fps }
+    var effectiveHighQuality: Bool { visuals.highQuality && !powerLimited }
+
+    private static func isPowerLimited() -> Bool {
+        let info = ProcessInfo.processInfo
+        return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
+    }
 
     let visuals = VisualSettings()
 
@@ -133,6 +151,10 @@ final class PanelModel {
         }
         refreshPresetInfo()
         reloadUserPresets()
+        userPresetsObservation = audioUnit.observe(\.userPresets, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.reloadUserPresets() }
+        }
+        observeSystem()
         startReadouts()
     }
 
@@ -140,7 +162,35 @@ final class PanelModel {
     func setVisible(_ visible: Bool) {
         guard visible != isVisible else { return }
         isVisible = visible
-        if visible { startReadouts() } else { readoutTimer?.invalidate(); readoutTimer = nil }
+        updateReadouts()
+    }
+
+    private func updateReadouts() {
+        if isVisible && !hostInBackground { startReadouts() } else { readoutTimer?.invalidate(); readoutTimer = nil }
+    }
+
+    /// Host app background / foreground, Low Power Mode and thermal state.
+    private func observeSystem() {
+        let nc = NotificationCenter.default
+        let onMain = OperationQueue.main
+        systemObservers = [
+            nc.addObserver(forName: .NSExtensionHostDidEnterBackground, object: nil, queue: onMain) { [weak self] _ in
+                guard let self else { return }
+                self.hostInBackground = true; self.updateReadouts()
+            },
+            nc.addObserver(forName: .NSExtensionHostWillEnterForeground, object: nil, queue: onMain) { [weak self] _ in
+                guard let self else { return }
+                self.hostInBackground = false; self.updateReadouts()
+            },
+            nc.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: onMain) { [weak self] _ in
+                guard let self else { return }
+                let limited = Self.isPowerLimited(); if limited != self.powerLimited { self.powerLimited = limited }
+            },
+            nc.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: onMain) { [weak self] _ in
+                guard let self else { return }
+                let limited = Self.isPowerLimited(); if limited != self.powerLimited { self.powerLimited = limited }
+            },
+        ]
     }
 
     private func startReadouts() {
@@ -153,6 +203,8 @@ final class PanelModel {
 
     deinit {
         readoutTimer?.invalidate()
+        systemObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        userPresetsObservation?.invalidate()
         if let t = observerToken { audioUnit.parameterTree?.removeParameterObserver(t) }
     }
 
