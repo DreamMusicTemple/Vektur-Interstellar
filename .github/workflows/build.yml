@@ -116,14 +116,6 @@ jobs:
       - name: Pick simulators
         run: python3 tools/ci/pick_simulators.py | tee -a "$GITHUB_ENV"
 
-      - name: Boot simulators
-        continue-on-error: true
-        timeout-minutes: 3
-        run: |
-          # Starting the simulators early avoids "test runner never finished bootstrapping" on a cold simulator.
-          xcrun simctl boot "$IPHONE_ID" || true
-          xcrun simctl boot "$IPAD_ID" || true
-
       - name: Build for testing (Release, as shipped)
         run: |
           set -o pipefail

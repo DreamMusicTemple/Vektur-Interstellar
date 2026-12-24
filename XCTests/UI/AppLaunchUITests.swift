@@ -67,11 +67,11 @@ final class AppLaunchUITests: XCTestCase {
         var issues: [String] = []
         // Apple's automated audit: contrast, hit regions, Dynamic Type, element labels, traits, clipped text.
         // Every issue is collected (with the element it was found on) and reported, then the test fails if any.
-        func audit(_ where: String) throws {
+        func audit(_ stage: String) throws {
             try app.performAccessibilityAudit { issue in
                 let e = issue.element
                 let what = [e?.label, e?.identifier, e.map { "\($0.elementType.rawValue)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " / ")
-                issues.append("\(where): \(issue.compactDescription) on \"\(what)\" (\(issue.detailedDescription))")
+                issues.append("\(stage): \(issue.compactDescription) on \"\(what)\" (\(issue.detailedDescription))")
                 return true
             }
         }
