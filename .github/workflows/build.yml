@@ -113,13 +113,19 @@ jobs:
         run: |
           if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then xcodebuild -downloadComponent MetalToolchain; fi
 
-      - name: Pick and boot simulators
+      - name: Pick simulators
+        run: python3 tools/ci/pick_simulators.py | tee -a "$GITHUB_ENV"
+
+      - name: Boot simulators
+        continue-on-error: true
+        timeout-minutes: 8
         run: |
-          python3 tools/ci/pick_simulators.py | tee -a "$GITHUB_ENV"
-          source <(python3 tools/ci/pick_simulators.py | sed 's/^/export /; s/=\(.*\)$/="\1"/')
           # Booting first avoids "test runner never finished bootstrapping" on a cold simulator.
-          for id in "$IPHONE_ID" "$IPAD_ID"; do xcrun simctl boot "$id" 2>/dev/null || true; done
-          for id in "$IPHONE_ID" "$IPAD_ID"; do xcrun simctl bootstatus "$id" -b > /dev/null; done
+          xcrun simctl boot "$IPHONE_ID" || true
+          xcrun simctl boot "$IPAD_ID" || true
+          xcrun simctl bootstatus "$IPHONE_ID" || true
+          xcrun simctl bootstatus "$IPAD_ID" || true
+          xcrun simctl list devices booted
 
       - name: Build for testing (Release, as shipped)
         run: |
