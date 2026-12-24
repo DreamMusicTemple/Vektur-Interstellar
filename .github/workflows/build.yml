@@ -158,7 +158,7 @@ jobs:
           # A test runner that crashes while starting is a simulator problem, not a test result: try once more.
           if grep -q "never finished bootstrapping\|Early unexpected exit" "$RUNNER_TEMP/test-iphone.log"; then
             echo "::notice::Test runner failed to start on $IPHONE_NAME; retrying once"
-            xcrun simctl shutdown "$IPHONE_ID" || true; xcrun simctl boot "$IPHONE_ID"; xcrun simctl bootstatus "$IPHONE_ID" -b > /dev/null
+            xcrun simctl shutdown "$IPHONE_ID" || true; xcrun simctl boot "$IPHONE_ID" || true; xcrun simctl bootstatus "$IPHONE_ID" || true
             run_tests
           fi
           python3 tools/ci/test_report.py "$IPHONE_NAME" "$RUNNER_TEMP/test-iphone.log" "$RUNNER_TEMP/iphone.xcresult"
@@ -178,7 +178,7 @@ jobs:
           # A test runner that crashes while starting is a simulator problem, not a test result: try once more.
           if grep -q "never finished bootstrapping\|Early unexpected exit" "$RUNNER_TEMP/test-ipad.log"; then
             echo "::notice::Test runner failed to start on $IPAD_NAME; retrying once"
-            xcrun simctl shutdown "$IPAD_ID" || true; xcrun simctl boot "$IPAD_ID"; xcrun simctl bootstatus "$IPAD_ID" -b > /dev/null
+            xcrun simctl shutdown "$IPAD_ID" || true; xcrun simctl boot "$IPAD_ID" || true; xcrun simctl bootstatus "$IPAD_ID" || true
             run_tests
           fi
           python3 tools/ci/test_report.py "$IPAD_NAME" "$RUNNER_TEMP/test-ipad.log" "$RUNNER_TEMP/ipad.xcresult"
