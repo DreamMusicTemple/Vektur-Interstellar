@@ -35,7 +35,7 @@ final class AppLaunchUITests: XCTestCase {
         XCTAssertTrue(element(app, "Spectral particle ambient effect · AUv3").exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Launch"; shot.lifetime = .keepAlways; add(shot)
 
-        let labels = ["DMTcymatics@humanoid.net", "Website", "Privacy Policy", "Vektur Vortex", "Vektur Drum",
+        let labels = ["Email support, DMTcymatics at humanoid dot net", "Website", "Privacy Policy", "Vektur Vortex", "Vektur Drum",
                       "Vektur Modular", "Vektur VJ", "All Vektur apps"]
         let found = scan(app, for: labels)
         XCTAssertEqual(found, Set(labels), "not found: \(Set(labels).subtracting(found).sorted())")
@@ -70,7 +70,8 @@ final class AppLaunchUITests: XCTestCase {
         func audit(_ stage: String) throws {
             try app.performAccessibilityAudit { issue in
                 let e = issue.element
-                let what = [e?.label, e?.identifier, e.map { "\($0.elementType.rawValue)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " / ")
+                var what = [e?.label, e?.identifier].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " / ")
+                if let e { what += String(format: " at y %.0f, %.0f×%.0f", e.frame.minY, e.frame.width, e.frame.height) }
                 issues.append("\(stage): \(issue.compactDescription) on \"\(what)\" (\(issue.detailedDescription))")
                 return true
             }
@@ -84,7 +85,8 @@ final class AppLaunchUITests: XCTestCase {
 
     @MainActor
     func testLaunchTime() throws {
-        // Cold launch to first content, three times (the median is reported).
+        // Launch to first content, three times (the median is reported). In the simulator this includes the UI-test
+        // framework's own launch and idle detection, so it is a regression guard, not the time a user sees.
         var times: [Double] = []
         for _ in 0..<3 {
             let app = XCUIApplication()
@@ -95,7 +97,7 @@ final class AppLaunchUITests: XCTestCase {
             times.append(Date().timeIntervalSince(t0))
         }
         let median = times.sorted()[1]
-        report(String(format: "launch to first content (\(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")): median %.2f s (%@)", median, times.map { String(format: "%.2f", $0) }.joined(separator: ", ")))
-        XCTAssertLessThan(median, 10, "launch is far slower than expected")
+        report(String(format: "launch to first content incl. UI-test overhead (\(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")): median %.2f s (%@)", median, times.map { String(format: "%.2f", $0) }.joined(separator: ", ")))
+        XCTAssertLessThan(median, 30, "launch is far slower than expected")
     }
 }

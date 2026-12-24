@@ -19,6 +19,10 @@ enum AppLinks {
     static let allApps = URL(string: "https://dreammusictemple.github.io/index.html#our-music-apps")!
 }
 
+/// Secondary text colour: brighter than the system's secondary label so small text keeps a high contrast
+/// ratio on every row background (Apple's accessibility audit flags the system grey at footnote sizes).
+private let secondaryText = Color(white: 0.80)
+
 struct HomeView: View {
     private var version: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
@@ -38,9 +42,13 @@ struct HomeView: View {
                             .shadow(color: .cyan.opacity(0.35), radius: 18)
                             .accessibilityHidden(true)
                         Text("VEKTUR INTERSTELLAR")
-                            .font(.system(size: 22, weight: .heavy, design: .rounded)).tracking(3)
+                            .font(.system(.title2, design: .rounded, weight: .heavy)).tracking(3)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                         Text("Spectral particle ambient effect · AUv3")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(secondaryText)
+                            .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -53,7 +61,7 @@ struct HomeView: View {
                     Label("Logic Pro for iPad: plug-in slot › Audio Units › Dream Music Temple", systemImage: "waveform")
                     Label("AUM, Loopy Pro, Cubasis: add an effect to a channel › Audio Unit Extensions", systemImage: "slider.vertical.3")
                     Text("The full user guide, presets and settings are inside the plug-in: tap the gear icon on its panel.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(secondaryText)
                 } header: {
                     Text("Use it in your music apps")
                 }
@@ -62,6 +70,7 @@ struct HomeView: View {
                     Link(destination: AppLinks.email) {
                         Label(AppLinks.supportEmail, systemImage: "envelope")
                     }
+                    .accessibilityLabel("Email support, DMTcymatics at humanoid dot net")
                     .accessibilityHint("Writes an email to Vektur Interstellar support")
                     Link(destination: AppLinks.website) {
                         Label("Website", systemImage: "globe")
@@ -70,7 +79,7 @@ struct HomeView: View {
                         Label("Privacy Policy", systemImage: "hand.raised")
                     }
                     Text("Vektur Interstellar collects no data. No accounts, no ads, no tracking, and it works fully offline.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(secondaryText)
                 }
 
                 Section("More Vektur apps") {
@@ -78,7 +87,7 @@ struct HomeView: View {
                         Link(destination: app.url) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(app.name).font(.body.weight(.semibold))
-                                Text(app.summary).font(.footnote).foregroundStyle(.secondary)
+                                Text(app.summary).font(.footnote).foregroundStyle(secondaryText)
                             }
                         }
                     }
@@ -91,12 +100,15 @@ struct HomeView: View {
                         Text(version)
                         Text("© 2026 DMT Cymatics / Dream Music Temple. All rights reserved.")
                     }
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(secondaryText)
                     .textSelection(.enabled)
                 }
             }
             .navigationTitle("Vektur Interstellar")
             .navigationBarTitleDisplayMode(.inline)
+            // A solid bar: list text scrolling under a see-through bar lowers the title's contrast.
+            .toolbarBackground(Color.black, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
         }
         // Brand cyan for links: brighter than the system blue, so links keep a high contrast ratio on the
         // lighter row background iPad uses (Apple's accessibility audit flags the system blue there).
