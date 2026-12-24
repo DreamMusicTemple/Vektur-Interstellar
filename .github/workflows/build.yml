@@ -118,14 +118,11 @@ jobs:
 
       - name: Boot simulators
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 3
         run: |
-          # Booting first avoids "test runner never finished bootstrapping" on a cold simulator.
+          # Starting the simulators early avoids "test runner never finished bootstrapping" on a cold simulator.
           xcrun simctl boot "$IPHONE_ID" || true
           xcrun simctl boot "$IPAD_ID" || true
-          xcrun simctl bootstatus "$IPHONE_ID" || true
-          xcrun simctl bootstatus "$IPAD_ID" || true
-          xcrun simctl list devices booted
 
       - name: Build for testing (Release, as shipped)
         run: |

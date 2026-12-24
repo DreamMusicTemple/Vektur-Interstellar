@@ -98,6 +98,9 @@ struct HomeView: View {
             .navigationTitle("Vektur Interstellar")
             .navigationBarTitleDisplayMode(.inline)
         }
+        // Brand cyan for links: brighter than the system blue, so links keep a high contrast ratio on the
+        // lighter row background iPad uses (Apple's accessibility audit flags the system blue there).
+        .tint(Color(red: 0.33, green: 0.82, blue: 1.0))
     }
 }
 

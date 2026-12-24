@@ -66,19 +66,36 @@ final class AppLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["VEKTUR INTERSTELLAR"].waitForExistence(timeout: 15))
         var issues: [String] = []
         // Apple's automated audit: contrast, hit regions, Dynamic Type, element labels, traits, clipped text.
-        try app.performAccessibilityAudit { issue in
-            let label = issue.element?.label ?? "?"
-            issues.append("\(issue.compactDescription) [\(label)]")
-            return false                                      // fail on every issue
+        // Every issue is collected (with the element it was found on) and reported, then the test fails if any.
+        func audit(_ where: String) throws {
+            try app.performAccessibilityAudit { issue in
+                let e = issue.element
+                let what = [e?.label, e?.identifier, e.map { "\($0.elementType.rawValue)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " / ")
+                issues.append("\(where): \(issue.compactDescription) on \"\(what)\" (\(issue.detailedDescription))")
+                return true
+            }
         }
-        report("accessibility audit (Apple): \(issues.isEmpty ? "no issues" : issues.joined(separator: "; "))")
+        try audit("top")
+        app.swipeUp(); try audit("after scrolling")
+        app.swipeUp(); try audit("bottom")
+        report("accessibility audit (Apple, \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")): \(issues.isEmpty ? "no issues" : issues.joined(separator: " | "))")
+        XCTAssertTrue(issues.isEmpty, issues.joined(separator: "\n"))
     }
 
     @MainActor
-    func testLaunchPerformance() throws {
-        let options = XCTMeasureOptions(); options.iterationCount = 3
-        measure(metrics: [XCTApplicationLaunchMetric()], options: options) {
-            XCUIApplication().launch()
+    func testLaunchTime() throws {
+        // Cold launch to first content, three times (the median is reported).
+        var times: [Double] = []
+        for _ in 0..<3 {
+            let app = XCUIApplication()
+            app.terminate()
+            let t0 = Date()
+            app.launch()
+            XCTAssertTrue(app.staticTexts["VEKTUR INTERSTELLAR"].waitForExistence(timeout: 20))
+            times.append(Date().timeIntervalSince(t0))
         }
+        let median = times.sorted()[1]
+        report(String(format: "launch to first content (\(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")): median %.2f s (%@)", median, times.map { String(format: "%.2f", $0) }.joined(separator: ", ")))
+        XCTAssertLessThan(median, 10, "launch is far slower than expected")
     }
 }
