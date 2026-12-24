@@ -19,6 +19,14 @@ public final class InterstellarAudioUnit: AUAudioUnit, @unchecked Sendable {
     static let stateKey = "vi.params"
     static let stateVersionKey = "vi.version"
     static let stateVersion = 1
+    static let presetNameKey = "vi.preset.name"
+    static let presetNumberKey = "vi.preset.number"
+    static let panelTabKey = "vi.ui.tab"
+
+    /// The screen (tab) the panel last showed. Saved with the host project so it reopens where you left it.
+    public var panelTab: String?
+    /// Called on the main thread after a host restores a saved project, so an open panel can refresh.
+    public var onStateRestored: (() -> Void)?
 
     public override init(componentDescription: AudioComponentDescription,
                          options: AudioComponentInstantiationOptions = []) throws {
@@ -172,6 +180,12 @@ public final class InterstellarAudioUnit: AUAudioUnit, @unchecked Sendable {
                     values[spec.identifier] = NSNumber(value: parameter(spec.param)?.value ?? spec.defaultValue)
                 }
                 state[Self.stateKey] = values
+                // Only for host projects (not for user presets saved through stateOverride).
+                if let p = _currentPreset {
+                    state[Self.presetNameKey] = p.name
+                    state[Self.presetNumberKey] = NSNumber(value: p.number)
+                }
+                if let tab = panelTab { state[Self.panelTabKey] = tab }
             }
             state[Self.stateVersionKey] = Self.stateVersion
             return state
@@ -188,6 +202,19 @@ public final class InterstellarAudioUnit: AUAudioUnit, @unchecked Sendable {
             } else {
                 super.fullState = state
             }
+            // Which preset was loaded and which screen was open. User presets set their own name right after this.
+            if let name = state[Self.presetNameKey] as? String, let number = (state[Self.presetNumberKey] as? NSNumber)?.intValue {
+                if number >= 0, factoryPresetList.indices.contains(number) {
+                    _currentPreset = factoryPresetList[number]
+                } else {
+                    let p = AUAudioUnitPreset(); p.name = name; p.number = number
+                    _currentPreset = p
+                }
+            } else if state[Self.stateKey] != nil {
+                _currentPreset = nil   // an older project without a preset name: show "Init", not a wrong name
+            }
+            if let tab = state[Self.panelTabKey] as? String { panelTab = tab }
+            if let callback = onStateRestored { DispatchQueue.main.async(execute: callback) }
         }
     }
 

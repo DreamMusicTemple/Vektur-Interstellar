@@ -86,7 +86,7 @@ final class PanelModel {
     @ObservationIgnored private var readoutTimer: Timer?
     @ObservationIgnored private(set) var params: [ISParam: ParamModel] = [:]
 
-    var tab: ISSection = .source
+    var tab: ISSection = .source { didSet { audioUnit.panelTab = tab.rawValue } }
     var overlay: PanelOverlay = .none
     var visualsExpanded = false
     var presetName: String = "First Light"
@@ -125,6 +125,12 @@ final class PanelModel {
             }
         })
         for m in params.values { m.token = observerToken }
+        if let saved = audioUnit.panelTab.flatMap(ISSection.init(rawValue:)) { tab = saved }
+        audioUnit.onStateRestored = { [weak self] in
+            guard let self else { return }
+            self.refreshPresetInfo()
+            if let saved = self.audioUnit.panelTab.flatMap(ISSection.init(rawValue:)), saved != self.tab { self.tab = saved }
+        }
         refreshPresetInfo()
         reloadUserPresets()
         startReadouts()
